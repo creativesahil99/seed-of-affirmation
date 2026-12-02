@@ -40,6 +40,43 @@
   transform-origin: 50% 100%;
 }
 
+.pot-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: potSway 4.8s ease-in-out infinite;
+}
+
+.bloom-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bloomSparkle 2.8s ease-in-out infinite;
+}
+
+.seed-packet-nudge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seedPacketNudge 0.42s ease-out;
+}
+
+.seed-packet-pour {
+  transform-box: fill-box;
+  transform-origin: 70% 50%;
+  animation: seedPacketPour 1.35s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.seed-drop-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seedDropIn 0.9s cubic-bezier(0.22, 0.65, 0.35, 1) both;
+}
+
+.soil-settle-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: soilSettleRing 0.55s ease-out 0.62s both;
+}
+
 .nourish-drop {
   animation: nourishDrop 0.65s ease-in forwards;
 }
@@ -90,12 +127,16 @@
 
 .motion-off .hand-in,
 .motion-off .nourish-burst,
-.motion-off .settle-drop {
+.motion-off .settle-drop,
+.motion-off .seed-packet-pour,
+.motion-off .soil-settle-ring {
   opacity: 0;
 }
 
 .motion-off .plant-in,
-.motion-off .plant-settle {
+.motion-off .plant-settle,
+.motion-off .seed-drop-in,
+.motion-off .pot-sway {
   transform: none;
 }
 
@@ -194,6 +235,94 @@
   to {
     transform: scale(1);
     opacity: 1;
+  }
+}
+
+@keyframes potSway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2.6deg);
+  }
+}
+
+@keyframes bloomSparkle {
+  0%,
+  100% {
+    transform: scale(0.86);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes seedPacketNudge {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  40% {
+    transform: translate(6px, -4px) rotate(10deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes seedPacketPour {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  32% {
+    transform: translate(92px, -18px) rotate(118deg);
+    opacity: 1;
+  }
+  52% {
+    transform: translate(98px, -10px) rotate(132deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(94px, -16px) rotate(122deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(76px, -44px) rotate(95deg);
+    opacity: 0;
+  }
+}
+
+@keyframes seedDropIn {
+  0%,
+  28% {
+    transform: translate(-18px, -112px) scale(0.7);
+    opacity: 0;
+  }
+  38% {
+    transform: translate(-10px, -96px) scale(1);
+    opacity: 1;
+  }
+  82% {
+    transform: translate(0, 2px) scale(1.06, 0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes soilSettleRing {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
   }
 }
 
@@ -319,7 +448,9 @@
   }
   .hand-in,
   .nourish-burst,
-  .settle-drop {
+  .settle-drop,
+  .seed-packet-pour,
+  .soil-settle-ring {
     opacity: 0;
   }
 }

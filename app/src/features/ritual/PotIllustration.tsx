@@ -2,6 +2,31 @@ import { FLOWER_COLORS } from '../../domain/garden';
 
 const STAGE_SCALES = [0, 0, 0.4, 0.7, 1, 1] as const;
 
+function SeedPacketGraphic() {
+  return (
+    <>
+      <rect width="65" height="87" rx="6" fill="#ffda59" />
+      <circle cx="32.5" cy="32" r="21" fill="#ddb53b" />
+      <path
+        d="M20 19Q44 15 45 44Q21 44 20 19ZM20 19L45 44M31 30L39 24"
+        stroke="#256849"
+        strokeWidth="2"
+        fill="none"
+      />
+      <text
+        x="32"
+        y="72"
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="600"
+        fill="#7a5a20"
+      >
+        seeds
+      </text>
+    </>
+  );
+}
+
 export function PotIllustration({
   stage = 0,
   variant = 0,
@@ -26,26 +51,21 @@ export function PotIllustration({
 
       {s >= 4 ? <circle cx="327" cy="62" r="27" fill="#ffda59" /> : null}
 
+      {/* Stage 0: waiting seed packet gently responds on each repetition */}
       {s === 0 ? (
         <g transform="translate(65 85) rotate(-8)">
-          <rect width="65" height="87" rx="6" fill="#ffda59" />
-          <circle cx="32.5" cy="32" r="21" fill="#ddb53b" />
-          <path
-            d="M20 19Q44 15 45 44Q21 44 20 19ZM20 19L45 44M31 30L39 24"
-            stroke="#256849"
-            strokeWidth="2"
-            fill="none"
-          />
-          <text
-            x="32"
-            y="72"
-            textAnchor="middle"
-            fontSize="12"
-            fontWeight="600"
-            fill="#7a5a20"
-          >
-            seeds
-          </text>
+          <g key={`pkt-${repPulse}`} className={repPulse > 0 ? 'seed-packet-nudge' : undefined}>
+            <SeedPacketGraphic />
+          </g>
+        </g>
+      ) : null}
+
+      {/* Stage 1: seed packet arcs over the pot, tilts to pour the seed into soil, then fades out */}
+      {s === 1 ? (
+        <g className="seed-packet-pour" aria-hidden="true">
+          <g transform="translate(65 85) rotate(-8)">
+            <SeedPacketGraphic />
+          </g>
         </g>
       ) : null}
 
@@ -53,7 +73,7 @@ export function PotIllustration({
       <ellipse cx="210" cy="248" rx="70" ry="15" fill="#292c2a" />
 
       {/* Calm per-repetition water/energy nourishment droplet */}
-      {repPulse > 0 ? (
+      {repPulse > 0 && s !== 1 ? (
         <g key={`pulse-${repPulse}`} className="nourish-burst" aria-hidden="true">
           <path
             className="nourish-drop"
@@ -72,51 +92,68 @@ export function PotIllustration({
         </g>
       ) : null}
 
+      {/* Stage 1: golden seed drops cleanly from tilted packet into soil with subtle settle ring */}
       {s === 1 ? (
-        <ellipse
-          cx="210"
-          cy="242"
-          rx="7"
-          ry="4"
-          fill="#f0b75c"
-          transform="rotate(-15 210 242)"
-        />
+        <>
+          <ellipse
+            className="soil-settle-ring"
+            cx="210"
+            cy="245"
+            rx="16"
+            ry="4"
+            fill="none"
+            stroke="#f0b75c"
+            strokeWidth="2"
+          />
+          <g className="seed-drop-in">
+            <ellipse
+              cx="210"
+              cy="242"
+              rx="7.5"
+              ry="4.5"
+              fill="#f0b75c"
+              transform="rotate(-15 210 242)"
+            />
+          </g>
+        </>
       ) : null}
 
+      {/* Stages 2-5: grows on stage transition and sways gently in the breeze like garden flowers */}
       {s >= 2 ? (
         <g transform={`translate(210 248) scale(${scale})`}>
-          {/* Keyed by growth stage so grow animation plays once per stage increment */}
-          <g key={s} className="plant-grow">
-            <path
-              d="M0 0Q-3 -80 0 -152"
-              fill="none"
-              stroke="#267c4e"
-              strokeWidth="8"
-              strokeLinecap="round"
-            />
-            <path d="M0 -45Q-65 -44 -71 -93Q-12 -105 0 -45Z" fill="#4ba766" />
-            {s >= 3 ? <path d="M0 -84Q11 -137 70 -132Q63 -83 0 -84Z" fill="#247e50" /> : null}
-            {s === 4 ? (
+          <g className="pot-sway">
+            <g key={s} className="plant-grow">
               <path
-                d="M0 -150Q-38 -173 -20 -205Q-4 -202 0 -182Q11 -203 26 -205Q41 -169 0 -150"
-                fill="#f13d70"
+                d="M0 0Q-3 -80 0 -152"
+                fill="none"
+                stroke="#267c4e"
+                strokeWidth="8"
+                strokeLinecap="round"
               />
-            ) : null}
-            {s >= 5 ? (
-              <>
-                {Array.from({ length: 6 }, (_, i) => (
-                  <ellipse
-                    key={i}
-                    cy="-186"
-                    rx="20"
-                    ry="31"
-                    fill={bloomColor}
-                    transform={`rotate(${60 * i} 0 -152)`}
-                  />
-                ))}
-                <circle cy="-152" r="26" fill="#ffda59" />
-              </>
-            ) : null}
+              <path d="M0 -45Q-65 -44 -71 -93Q-12 -105 0 -45Z" fill="#4ba766" />
+              {s >= 3 ? <path d="M0 -84Q11 -137 70 -132Q63 -83 0 -84Z" fill="#247e50" /> : null}
+              {s === 4 ? (
+                <path
+                  d="M0 -150Q-38 -173 -20 -205Q-4 -202 0 -182Q11 -203 26 -205Q41 -169 0 -150"
+                  fill="#f13d70"
+                />
+              ) : null}
+              {s >= 5 ? (
+                <>
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <ellipse
+                      key={i}
+                      cy="-186"
+                      rx="20"
+                      ry="31"
+                      fill={bloomColor}
+                      transform={`rotate(${60 * i} 0 -152)`}
+                    />
+                  ))}
+                  <circle cy="-152" r="26" fill="#ffda59" />
+                </>
+              ) : null}
+            </g>
           </g>
         </g>
       ) : null}
@@ -128,12 +165,23 @@ export function PotIllustration({
       <rect x="130" y="244" width="46" height="19" fill="#e99a42" />
 
       {s === 5 ? (
-        <path
-          d="M104 121v16m-8 -8h16M320 145v18m-9 -9h18"
-          stroke="#e7b538"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
+        <>
+          <path
+            className="bloom-sparkle"
+            d="M104 121v16m-8 -8h16"
+            stroke="#e7b538"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <path
+            className="bloom-sparkle"
+            style={{ animationDelay: '-1.4s' }}
+            d="M320 145v18m-9 -9h18"
+            stroke="#e7b538"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </>
       ) : null}
     </svg>
   );

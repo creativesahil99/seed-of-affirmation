@@ -727,9 +727,13 @@ export const useAppStore = create<AppStore>((set, get) => {
       persistState(nextData);
 
       if (nextCount === TOTAL_REPETITIONS) {
-        soundAdapter.play('stage-up', nextData.sound);
-        hapticsAdapter.trigger('stage-up', nextData.motion);
+        soundAdapter.play('bloom', nextData.sound);
+        hapticsAdapter.trigger('celebrate', nextData.motion);
         navigate('bloom');
+      } else if (nextCount === 5) {
+        soundAdapter.play('seed-drop', nextData.sound);
+        hapticsAdapter.trigger('stage-up', nextData.motion);
+        showToast('Your seed is planted in the soil.');
       } else if (nextCount % 5 === 0) {
         soundAdapter.play('stage-up', nextData.sound);
         hapticsAdapter.trigger('stage-up', nextData.motion);

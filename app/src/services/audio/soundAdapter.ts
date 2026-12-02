@@ -1,4 +1,11 @@
-export type SoundCue = 'repetition' | 'stage-up' | 'planting' | 'water' | 'celebrate';
+export type SoundCue =
+  | 'repetition'
+  | 'seed-drop'
+  | 'stage-up'
+  | 'bloom'
+  | 'planting'
+  | 'water'
+  | 'celebrate';
 
 export interface GardenAmbienceOptions {
   active: boolean;
@@ -188,10 +195,25 @@ export function createWebSoundAdapter(): SoundAdapter {
             // Soft warm wooden kalimba pluck
             playTone(audioCtx, 523.25, 0, 0.24, 0.045, 'triangle');
             break;
+          case 'seed-drop':
+            // Gentle seed pour rustle + soft earthy plop into soil + warm sparkle
+            playSoilRustle(audioCtx);
+            playTone(audioCtx, 392.0, 0.28, 0.22, 0.04, 'triangle');
+            playTone(audioCtx, 523.25, 0.42, 0.32, 0.045, 'sine');
+            break;
           case 'stage-up':
             // Gentle ascending two-note bloom chime
             playTone(audioCtx, 523.25, 0, 0.26, 0.045, 'sine');
             playTone(audioCtx, 659.25, 0.1, 0.34, 0.05, 'sine');
+            break;
+          case 'bloom':
+            // Happy, calming ascending pentatonic harp bloom arpeggio when flower fully blooms
+            playTone(audioCtx, 523.25, 0, 0.48, 0.04, 'sine'); // C5
+            playTone(audioCtx, 587.33, 0.09, 0.5, 0.04, 'sine'); // D5
+            playTone(audioCtx, 659.25, 0.18, 0.55, 0.045, 'sine'); // E5
+            playTone(audioCtx, 783.99, 0.28, 0.65, 0.045, 'sine'); // G5
+            playTone(audioCtx, 880.0, 0.38, 0.72, 0.038, 'sine'); // A5
+            playTone(audioCtx, 1046.5, 0.49, 0.9, 0.035, 'triangle'); // C6 warm bell shimmer
             break;
           case 'planting':
             // Soft earthy soil rustle + warm settle tap + 3 settling water droplets
