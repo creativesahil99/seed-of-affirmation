@@ -1,4 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AFFIRMATION_SETS,
+  getCuratedAffirmationAudioUrl,
+  INTENTION_KEYS,
+} from '../../src/domain/affirmations';
 import { createFreshState } from '../../src/domain/migration';
 import { matchSpokenAffirmation } from '../../src/domain/ritual';
 import type { SoundCue } from '../../src/services/audio/soundAdapter';
@@ -122,7 +129,11 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     configureMediaAdapters({
       speech: speech.adapter,
       tts: tts.adapter,
-      sound: { play: (cue, enabled) => playedCues.push({ cue, enabled }) },
+      sound: {
+        play: (cue, enabled) => playedCues.push({ cue, enabled }),
+        setAmbience: () => {},
+        stopAmbience: () => {},
+      },
     });
 
     const store = useAppStore.getState();
@@ -233,7 +244,11 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     configureMediaAdapters({
       speech: speech.adapter,
       tts: tts.adapter,
-      sound: { play: (cue, enabled) => playedCues.push({ cue, enabled }) },
+      sound: {
+        play: (cue, enabled) => playedCues.push({ cue, enabled }),
+        setAmbience: () => {},
+        stopAmbience: () => {},
+      },
     });
 
     expect(useAppStore.getState().data.sound).toBe(false);
@@ -263,5 +278,21 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     speech.emitResult([], 'local-vad:1:100', true, 'voice-activity');
     expect(useAppStore.getState().data.draft?.n).toBe(1);
     expect(useAppStore.getState().repPulse).toBe(1);
+  });
+
+  it('maps every curated affirmation to a bundled Kokoro-82M human MP3 clip on disk', () => {
+    let checked = 0;
+    for (const intention of INTENTION_KEYS) {
+      for (const quote of AFFIRMATION_SETS[intention]) {
+        const clipUrl = getCuratedAffirmationAudioUrl(quote);
+        expect(clipUrl).toMatch(/^\/audio\/affirmations\/[a-z0-9-]+\.mp3$/);
+        const filePath = path.resolve(process.cwd(), 'public', clipUrl!.replace(/^\//, ''));
+        expect(fs.existsSync(filePath)).toBe(true);
+        expect(fs.statSync(filePath).size).toBeGreaterThan(5_000);
+        checked += 1;
+      }
+    }
+    expect(checked).toBe(25);
+    expect(getCuratedAffirmationAudioUrl('A future custom AI affirmation')).toBeNull();
   });
 });

@@ -49,3 +49,28 @@ export const AFFIRMATION_SETS: Record<IntentionKey, readonly [string, string, st
 export function isIntentionKey(value: string): value is IntentionKey {
   return (INTENTION_KEYS as readonly string[]).includes(value);
 }
+
+const INTENTION_SLUGS: Record<IntentionKey, string> = {
+  'Self-love': 'self-love',
+  Confidence: 'confidence',
+  Gratitude: 'gratitude',
+  'Inner peace': 'inner-peace',
+  'Personal growth': 'personal-growth',
+};
+
+const QUOTE_TO_AUDIO_CLIP = new Map<string, string>();
+for (const intention of INTENTION_KEYS) {
+  const slug = INTENTION_SLUGS[intention];
+  AFFIRMATION_SETS[intention].forEach((quote, idx) => {
+    QUOTE_TO_AUDIO_CLIP.set(quote, `/audio/affirmations/${slug}-${idx + 1}.mp3`);
+  });
+}
+
+/**
+ * Returns the static pre-generated human voice clip URL for any curated affirmation,
+ * or null for dynamic/custom text so TTS falls back smoothly.
+ */
+export function getCuratedAffirmationAudioUrl(quote: string): string | null {
+  return QUOTE_TO_AUDIO_CLIP.get(quote) ?? null;
+}
+

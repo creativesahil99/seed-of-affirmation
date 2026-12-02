@@ -23,6 +23,7 @@ export function GardenScreen() {
   const navigate = useAppStore((s) => s.navigate);
   const beginRitual = useAppStore((s) => s.beginRitual);
   const setLighting = useAppStore((s) => s.setLighting);
+  const toggleSound = useAppStore((s) => s.toggleSound);
   const waterGarden = useAppStore((s) => s.waterGarden);
   const shiftLand = useAppStore((s) => s.shiftLand);
   const openModal = useAppStore((s) => s.openModal);
@@ -60,6 +61,20 @@ export function GardenScreen() {
               {getGardenStageLabel(landPlants.length)}
             </span>
             <div className="scene-tools">
+              <button
+                type="button"
+                aria-label={data.sound ? 'Mute garden sound' : 'Enable garden sound'}
+                title={
+                  data.sound
+                    ? 'Garden sound on (click to mute)'
+                    : 'Garden sound muted (click for soft wind and chimes)'
+                }
+                aria-pressed={data.sound}
+                className={data.sound ? 'active' : undefined}
+                onClick={toggleSound}
+              >
+                <Icon name={data.sound ? 'sound' : 'soundOff'} />
+              </button>
               <button
                 type="button"
                 aria-label="Morning lighting"

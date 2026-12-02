@@ -10,6 +10,7 @@ export type IconName =
   | 'arrow'
   | 'drop'
   | 'sound'
+  | 'soundOff'
   | 'check'
   | 'spark';
 
@@ -46,6 +47,9 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   drop: <path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z" />,
   sound: (
     <path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" />
+  ),
+  soundOff: (
+    <path d="M3 9h4l5-5v16l-5-5H3zM16 9l5 6M21 9l-5 6" />
   ),
   check: <path d="m5 12 4 4L19 6" />,
   spark: <path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z" />,

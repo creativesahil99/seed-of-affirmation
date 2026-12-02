@@ -20,6 +20,10 @@ export function App() {
   const hydrated = useAppStore((s) => s.hydrated);
   const view = useAppStore((s) => s.view);
   const motion = useAppStore((s) => s.data.motion);
+  const sound = useAppStore((s) => s.data.sound);
+  const lighting = useAppStore((s) => s.data.lighting);
+  const plantCount = useAppStore((s) => s.data.plants.length);
+  const clockTick = useAppStore((s) => s.clockTick);
   const pageHidden = useAppStore((s) => s.pageHidden);
   const hydrate = useAppStore((s) => s.hydrate);
   const initCloudListeners = useAppStore((s) => s.initCloudListeners);
@@ -27,6 +31,7 @@ export function App() {
   const setPageHidden = useAppStore((s) => s.setPageHidden);
   const checkForegroundReminder = useAppStore((s) => s.checkForegroundReminder);
   const bumpClockTick = useAppStore((s) => s.bumpClockTick);
+  const syncGardenAmbience = useAppStore((s) => s.syncGardenAmbience);
   const stopMic = useAppStore((s) => s.stopMic);
 
   useEffect(() => {
@@ -45,6 +50,11 @@ export function App() {
   useEffect(() => {
     document.body.classList.toggle('page-hidden', pageHidden);
   }, [pageHidden]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    syncGardenAmbience();
+  }, [hydrated, view, sound, lighting, plantCount, clockTick, pageHidden, syncGardenAmbience]);
 
   useEffect(() => {
     const onPopState = () => syncFromPopState();

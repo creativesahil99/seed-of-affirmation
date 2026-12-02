@@ -1,5 +1,6 @@
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { getCuratedAffirmationAudioUrl } from '../../domain/affirmations';
 import type {
   SpeechRecognitionAdapter,
   SpeechRecognitionCallbacks,
@@ -97,6 +98,28 @@ export function createNativeSpeechAdapter(): SpeechRecognitionAdapter {
 export function createNativeTtsAdapter(): TtsAdapter {
   let speaking = false;
   let activeToken = 0;
+  let activeAudio: HTMLAudioElement | null = null;
+
+  const speakNativeEngine = (text: string, token: number, callbacks?: TtsCallbacks) => {
+    void TextToSpeech.speak({
+      text,
+      lang: 'en-US',
+      rate: 0.88,
+      pitch: 1.0,
+      volume: 1.0,
+      category: 'ambient',
+    })
+      .then(() => {
+        if (activeToken !== token) return;
+        speaking = false;
+        callbacks?.onEnd?.();
+      })
+      .catch(() => {
+        if (activeToken !== token) return;
+        speaking = false;
+        callbacks?.onError?.();
+      });
+  };
 
   return {
     kind: 'native',
@@ -104,7 +127,7 @@ export function createNativeTtsAdapter(): TtsAdapter {
       return isNativePlatform();
     },
     isSpeaking() {
-      return speaking;
+      return speaking || Boolean(activeAudio && !activeAudio.paused);
     },
     speak(text: string, callbacks?: TtsCallbacks) {
       if (!isNativePlatform()) return false;
@@ -113,31 +136,54 @@ export function createNativeTtsAdapter(): TtsAdapter {
       activeToken += 1;
       const token = activeToken;
       speaking = true;
+
+      // Prefer bundled human voice clip so Android/iOS headphone listening matches studio quality
+      const clipUrl = getCuratedAffirmationAudioUrl(text);
+      if (clipUrl && typeof Audio !== 'undefined') {
+        try {
+          const audio = new Audio(clipUrl);
+          activeAudio = audio;
+          audio.onplaying = () => {
+            if (activeToken !== token) return;
+            callbacks?.onStart?.();
+          };
+          audio.onended = () => {
+            if (activeToken !== token) return;
+            activeAudio = null;
+            speaking = false;
+            callbacks?.onEnd?.();
+          };
+          audio.onerror = () => {
+            if (activeToken !== token) return;
+            activeAudio = null;
+            speakNativeEngine(text, token, callbacks);
+          };
+          void audio.play().catch(() => {
+            if (activeToken !== token) return;
+            activeAudio = null;
+            speakNativeEngine(text, token, callbacks);
+          });
+          return true;
+        } catch {
+          activeAudio = null;
+        }
+      }
+
       callbacks?.onStart?.();
-
-      void TextToSpeech.speak({
-        text,
-        lang: 'en-US',
-        rate: 0.85,
-        pitch: 1.0,
-        volume: 1.0,
-        category: 'ambient',
-      })
-        .then(() => {
-          if (activeToken !== token) return;
-          speaking = false;
-          callbacks?.onEnd?.();
-        })
-        .catch(() => {
-          if (activeToken !== token) return;
-          speaking = false;
-          callbacks?.onError?.();
-        });
-
+      speakNativeEngine(text, token, callbacks);
       return true;
     },
     cancel() {
       activeToken += 1;
+      if (activeAudio) {
+        try {
+          activeAudio.pause();
+          activeAudio.currentTime = 0;
+        } catch {
+          // Ignore pause errors
+        }
+        activeAudio = null;
+      }
       if (speaking) {
         speaking = false;
         void TextToSpeech.stop().catch(() => {});

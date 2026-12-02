@@ -1,3 +1,5 @@
+import { getCuratedAffirmationAudioUrl } from '../../domain/affirmations';
+
 export type SpeechErrorCode =
   | 'not-allowed'
   | 'service-not-allowed'
@@ -402,62 +404,172 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
   };
 }
 
+const PREFERRED_VOICE_PATTERNS = [
+  /aria.*natural/i,
+  /jenny.*natural/i,
+  /samantha/i,
+  /ava.*enhanced/i,
+  /google us english/i,
+  /natural/i,
+  /neural/i,
+  /online/i,
+];
+
+function pickWarmEnglishVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || voices.length === 0) return null;
+  const englishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+  const pool = englishVoices.length > 0 ? englishVoices : voices;
+
+  for (const pattern of PREFERRED_VOICE_PATTERNS) {
+    const match = pool.find((v) => pattern.test(v.name));
+    if (match) return match;
+  }
+  return pool[0] ?? null;
+}
+
+/**
+ * Clip-first humanized TTS adapter:
+ * 1. Plays pre-generated Apache-2.0 Kokoro-82M human voice MP3 clip when available for curated affirmations
+ *    (consistent warm studio voice across Brave, Chrome, Safari, Android, and iOS).
+ * 2. Falls back seamlessly to smart neural OS/browser speechSynthesis for custom/future AI affirmations.
+ */
 export function createWebTtsAdapter(): TtsAdapter {
   let speaking = false;
   let activeUtterance: SpeechSynthesisUtterance | null = null;
+  let activeAudio: HTMLAudioElement | null = null;
+  let playToken = 0;
+
+  const speakWithSynthesis = (text: string, token: number, callbacks?: TtsCallbacks): boolean => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      speaking = false;
+      callbacks?.onError?.();
+      return false;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      activeUtterance = utterance;
+      const preferred = pickWarmEnglishVoice();
+      if (preferred) utterance.voice = preferred;
+      utterance.rate = 0.88;
+      utterance.pitch = 1.0;
+      utterance.lang = preferred?.lang || 'en-US';
+      speaking = true;
+
+      utterance.onstart = () => {
+        if (playToken !== token || activeUtterance !== utterance) return;
+        speaking = true;
+        callbacks?.onStart?.();
+      };
+      utterance.onend = () => {
+        if (playToken !== token || activeUtterance !== utterance) return;
+        activeUtterance = null;
+        speaking = false;
+        callbacks?.onEnd?.();
+      };
+      utterance.onerror = () => {
+        if (playToken !== token || activeUtterance !== utterance) return;
+        activeUtterance = null;
+        speaking = false;
+        callbacks?.onError?.();
+      };
+
+      window.speechSynthesis.speak(utterance);
+      return true;
+    } catch {
+      activeUtterance = null;
+      speaking = false;
+      return false;
+    }
+  };
 
   return {
     kind: 'web',
     isSupported() {
-      return typeof window !== 'undefined' && 'speechSynthesis' in window;
+      return (
+        typeof window !== 'undefined' &&
+        (typeof Audio !== 'undefined' || 'speechSynthesis' in window)
+      );
     },
     isSpeaking() {
-      return speaking || (this.isSupported() && Boolean(window.speechSynthesis.speaking));
+      return (
+        speaking ||
+        Boolean(activeAudio && !activeAudio.paused) ||
+        (typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          Boolean(window.speechSynthesis.speaking))
+      );
     },
     speak(text, callbacks) {
       if (!this.isSupported()) return false;
-      try {
-        this.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        activeUtterance = utterance;
-        utterance.rate = 0.85;
-        utterance.lang = 'en-US';
-        speaking = true;
+      this.cancel();
+      playToken += 1;
+      const token = playToken;
 
-        utterance.onstart = () => {
-          if (activeUtterance !== utterance) return;
+      const clipUrl = getCuratedAffirmationAudioUrl(text);
+      if (clipUrl && typeof Audio !== 'undefined') {
+        try {
+          const audio = new Audio(clipUrl);
+          audio.preload = 'auto';
+          activeAudio = audio;
           speaking = true;
-          callbacks?.onStart?.();
-        };
-        utterance.onend = () => {
-          if (activeUtterance !== utterance) return;
-          activeUtterance = null;
-          speaking = false;
-          callbacks?.onEnd?.();
-        };
-        utterance.onerror = () => {
-          if (activeUtterance !== utterance) return;
-          activeUtterance = null;
-          speaking = false;
-          callbacks?.onError?.();
-        };
 
-        window.speechSynthesis.speak(utterance);
-        return true;
-      } catch {
-        activeUtterance = null;
-        speaking = false;
-        return false;
+          audio.onplaying = () => {
+            if (playToken !== token) return;
+            speaking = true;
+            callbacks?.onStart?.();
+          };
+          audio.onended = () => {
+            if (playToken !== token) return;
+            activeAudio = null;
+            speaking = false;
+            callbacks?.onEnd?.();
+          };
+          audio.onerror = () => {
+            if (playToken !== token) return;
+            activeAudio = null;
+            // Seamless fallback to smart neural browser TTS if clip is unavailable
+            speakWithSynthesis(text, token, callbacks);
+          };
+
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (playToken !== token) return;
+              activeAudio = null;
+              speakWithSynthesis(text, token, callbacks);
+            });
+          }
+          return true;
+        } catch {
+          activeAudio = null;
+          return speakWithSynthesis(text, token, callbacks);
+        }
       }
+
+      return speakWithSynthesis(text, token, callbacks);
     },
     cancel() {
+      playToken += 1;
       activeUtterance = null;
       speaking = false;
-      if (!this.isSupported()) return;
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore cancel errors
+      if (activeAudio) {
+        try {
+          activeAudio.pause();
+          activeAudio.currentTime = 0;
+        } catch {
+          // Ignore pause errors
+        }
+        activeAudio = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore cancel errors
+        }
       }
     },
   };

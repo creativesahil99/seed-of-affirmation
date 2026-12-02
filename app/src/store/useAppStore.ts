@@ -7,6 +7,7 @@ import {
 import {
   clampLandIndex,
   GARDEN_CAPACITY_PER_LAND,
+  resolveEffectiveLighting,
 } from '../domain/garden';
 import {
   createFreshState,
@@ -203,6 +204,7 @@ export interface AppStore {
   // Garden & Growth
   clockTick: number;
   bumpClockTick: () => void;
+  syncGardenAmbience: () => void;
   setLighting: (mode: LightingPreference) => void;
   toggleLighting: () => void;
   toggleMotion: () => void;
@@ -851,6 +853,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       navigate('planting');
+      soundAdapter.play('planting', data.sound);
       const prefersReduced =
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
@@ -902,6 +905,18 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     bumpClockTick: () => set((s) => ({ clockTick: s.clockTick + 1 })),
+
+    syncGardenAmbience: () => {
+      const { data, view, pageHidden } = get();
+      const shouldPlay =
+        data.sound && !pageHidden && (view === 'garden' || view === 'planting');
+      const effective = resolveEffectiveLighting(data.lighting);
+      soundAdapter.setAmbience({
+        active: shouldPlay,
+        night: effective === 'night',
+        plantCount: data.plants.length,
+      });
+    },
 
     setLighting: (mode: LightingPreference) => {
       const { data, showToast } = get();
