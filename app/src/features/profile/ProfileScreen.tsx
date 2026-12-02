@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { PageHeader } from '../../components/PageHeader';
-import { GARDEN_CAPACITY_PER_LAND } from '../../domain/garden';
+import { GARDEN_CAPACITY_PER_LAND, resolveEffectiveLighting } from '../../domain/garden';
 import {
   detectBrowserReminderEnv,
   evaluateReminderCapability,
@@ -183,7 +183,11 @@ export function ProfileScreen() {
                 {data.sound ? 'Sound: on' : 'Sound: off'}
               </Button>
               <Button variant="outline" onClick={toggleLighting}>
-                {data.lighting === 'morning' ? 'Daylight' : 'Nighttime'}
+                {data.lighting === 'auto'
+                  ? `Auto (${resolveEffectiveLighting('auto') === 'night' ? 'Night' : 'Day'})`
+                  : data.lighting === 'morning'
+                    ? 'Daylight'
+                    : 'Nighttime'}
               </Button>
             </div>
           </section>

@@ -9,6 +9,7 @@ import {
   getMaxLandIndex,
   getPlantsForLand,
   isGardenThirsty,
+  resolveEffectiveLighting,
 } from '../../domain/garden';
 import { isGardenFull, isTodayComplete } from '../../domain/ritual';
 import { useAppStore } from '../../store/useAppStore';
@@ -17,6 +18,7 @@ import { StatsRow } from './StatsRow';
 
 export function GardenScreen() {
   const data = useAppStore((s) => s.data);
+  const clockTick = useAppStore((s) => s.clockTick);
   const waterAnimation = useAppStore((s) => s.waterAnimation);
   const navigate = useAppStore((s) => s.navigate);
   const beginRitual = useAppStore((s) => s.beginRitual);
@@ -25,6 +27,9 @@ export function GardenScreen() {
   const shiftLand = useAppStore((s) => s.shiftLand);
   const openModal = useAppStore((s) => s.openModal);
 
+  void clockTick;
+  const effectiveLighting = resolveEffectiveLighting(data.lighting);
+  const isAutoLighting = data.lighting === 'auto';
   const todayKey = getEffectiveDateKey(import.meta.env.DEV ? data.offset : 0, 0);
   const landIndex = clampLandIndex(data.land, data.capacity);
   const maxLand = getMaxLandIndex(data.capacity);
@@ -58,9 +63,15 @@ export function GardenScreen() {
               <button
                 type="button"
                 aria-label="Morning lighting"
-                title="Morning lighting"
-                aria-pressed={data.lighting === 'morning'}
-                className={data.lighting === 'morning' ? 'active' : undefined}
+                title={
+                  isAutoLighting
+                    ? 'Morning lighting (Auto by local time · click to lock daylight)'
+                    : data.lighting === 'morning'
+                      ? 'Morning lighting locked (click again for Auto local time)'
+                      : 'Switch to morning lighting'
+                }
+                aria-pressed={effectiveLighting === 'morning'}
+                className={effectiveLighting === 'morning' ? 'active' : undefined}
                 onClick={() => setLighting('morning')}
               >
                 <Icon name="sun" />
@@ -68,9 +79,15 @@ export function GardenScreen() {
               <button
                 type="button"
                 aria-label="Night lighting"
-                title="Night lighting"
-                aria-pressed={data.lighting === 'night'}
-                className={data.lighting === 'night' ? 'active' : undefined}
+                title={
+                  isAutoLighting
+                    ? 'Night lighting (Auto by local time · click to lock nighttime)'
+                    : data.lighting === 'night'
+                      ? 'Night lighting locked (click again for Auto local time)'
+                      : 'Switch to night lighting'
+                }
+                aria-pressed={effectiveLighting === 'night'}
+                className={effectiveLighting === 'night' ? 'active' : undefined}
                 onClick={() => setLighting('night')}
               >
                 <Icon name="moon" />
@@ -78,7 +95,7 @@ export function GardenScreen() {
             </div>
             <GardenIllustration
               plants={landPlants}
-              night={data.lighting === 'night'}
+              night={effectiveLighting === 'night'}
               thirsty={thirsty}
               waterAnimation={waterAnimation}
               onSelectPlant={(dateKey) => openModal({ type: 'dayDetail', dateKey })}

@@ -93,7 +93,7 @@ export function createFirebaseCloudSyncAdapter(): CloudSyncAdapter {
         watered: string | null;
         timezone: string;
         reminder: string;
-        lighting: 'morning' | 'night';
+        lighting: 'auto' | 'morning' | 'night';
         motion: boolean;
         sound: boolean;
       }>;

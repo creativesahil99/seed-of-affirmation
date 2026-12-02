@@ -27,7 +27,7 @@ export type OutboxOperation =
         reminder: string;
         motion: boolean;
         sound: boolean;
-        lighting: 'morning' | 'night';
+        lighting: 'auto' | 'morning' | 'night';
         land: number;
         watered: string | null;
         timezone: string;
@@ -133,7 +133,7 @@ export interface CloudAccountSnapshot {
   sessions: Record<string, DailySession>;
   plants: PlantRecord[];
   reminder?: string;
-  lighting?: 'morning' | 'night';
+  lighting?: 'auto' | 'morning' | 'night';
   motion?: boolean;
   sound?: boolean;
 }

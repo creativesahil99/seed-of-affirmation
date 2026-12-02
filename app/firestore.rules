@@ -15,7 +15,7 @@ service cloud.firestore {
     }
 
     function isValidLighting(val) {
-      return val == 'morning' || val == 'night';
+      return val == 'auto' || val == 'morning' || val == 'night';
     }
 
     function isValidIntention(val) {

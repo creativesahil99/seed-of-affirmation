@@ -26,6 +26,7 @@ export function App() {
   const syncFromPopState = useAppStore((s) => s.syncFromPopState);
   const setPageHidden = useAppStore((s) => s.setPageHidden);
   const checkForegroundReminder = useAppStore((s) => s.checkForegroundReminder);
+  const bumpClockTick = useAppStore((s) => s.bumpClockTick);
   const stopMic = useAppStore((s) => s.stopMic);
 
   useEffect(() => {
@@ -66,9 +67,10 @@ export function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       checkForegroundReminder();
+      bumpClockTick();
     }, 60_000);
     return () => clearInterval(interval);
-  }, [checkForegroundReminder]);
+  }, [checkForegroundReminder, bumpClockTick]);
 
   if (!hydrated) {
     return (

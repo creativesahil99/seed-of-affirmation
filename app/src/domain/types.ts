@@ -6,6 +6,7 @@ export type IntentionKey =
   | 'Personal growth';
 
 export type LightingMode = 'morning' | 'night';
+export type LightingPreference = 'auto' | LightingMode;
 
 export type AppView =
   | 'welcome'
@@ -57,7 +58,7 @@ export interface AppStateV2 {
   reminder: string;
   motion: boolean;
   sound: boolean;
-  lighting: LightingMode;
+  lighting: LightingPreference;
   land: number;
   draft: RitualDraft | null;
   timezone: string;

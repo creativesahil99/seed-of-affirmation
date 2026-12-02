@@ -27,7 +27,7 @@ import type {
   AppStateV2,
   AppView,
   IntentionKey,
-  LightingMode,
+  LightingPreference,
   PlantRecord,
 } from '../domain/types';
 import { createWebSoundAdapter, type SoundAdapter } from '../services/audio/soundAdapter';
@@ -201,7 +201,9 @@ export interface AppStore {
   finishPlanting: () => void;
 
   // Garden & Growth
-  setLighting: (mode: LightingMode) => void;
+  clockTick: number;
+  bumpClockTick: () => void;
+  setLighting: (mode: LightingPreference) => void;
   toggleLighting: () => void;
   toggleMotion: () => void;
   toggleSound: () => void;
@@ -267,7 +269,10 @@ export const useAppStore = create<AppStore>((set, get) => {
           return;
         }
 
-        if (matchSpokenAffirmation(expectedQuote, payload.transcripts)) {
+        const accepted =
+          payload.mode === 'voice-activity' ||
+          matchSpokenAffirmation(expectedQuote, payload.transcripts);
+        if (accepted) {
           lastAcceptedSpeechResultId = payload.resultId;
           lastAcceptedSpeechAtMs = now;
           countRepetition();
@@ -278,6 +283,9 @@ export const useAppStore = create<AppStore>((set, get) => {
             speechStatus: 'We didn’t quite catch that. Try again, or count manually.',
           });
         }
+      },
+      onStatusHint: (message) => {
+        set({ speechStatus: message });
       },
       onError: (code) => {
         const nextVoiceState: VoiceMachineState =
@@ -330,6 +338,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     pendingPractice: false,
     pageHidden: false,
     lastReminderDay: '',
+    clockTick: 0,
     cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled,
     authUser: null,
     syncState: authAdapter.mode === 'firebase' ? 'idle' : 'local',
@@ -677,6 +686,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       const todayKey = getTodayKey(data);
       lastAcceptedSpeechResultId = '';
       lastAcceptedSpeechAtMs = 0;
+      ttsGuardUntilMs = 0;
       const nextData: AppStateV2 = {
         ...data,
         draft: {
@@ -891,16 +901,30 @@ export const useAppStore = create<AppStore>((set, get) => {
       }
     },
 
-    setLighting: (mode: LightingMode) => {
-      const { data } = get();
-      const nextData: AppStateV2 = { ...data, lighting: mode };
+    bumpClockTick: () => set((s) => ({ clockTick: s.clockTick + 1 })),
+
+    setLighting: (mode: LightingPreference) => {
+      const { data, showToast } = get();
+      // Clicking an already-active manual override returns cleanly to automatic local-time lighting
+      const nextMode: LightingPreference =
+        mode !== 'auto' && data.lighting === mode ? 'auto' : mode;
+      const nextData: AppStateV2 = { ...data, lighting: nextMode };
       set({ data: nextData });
       persistState(nextData);
+      if (nextMode === 'auto') {
+        showToast('Lighting now follows your local time.');
+      }
     },
 
     toggleLighting: () => {
       const { data, setLighting } = get();
-      setLighting(data.lighting === 'morning' ? 'night' : 'morning');
+      const next: LightingPreference =
+        data.lighting === 'auto'
+          ? 'morning'
+          : data.lighting === 'morning'
+            ? 'night'
+            : 'auto';
+      setLighting(next);
     },
 
     toggleMotion: () => {

@@ -1,6 +1,10 @@
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
-import { GARDEN_CAPACITY_PER_LAND, getPlantsForLand } from '../../domain/garden';
+import {
+  GARDEN_CAPACITY_PER_LAND,
+  getPlantsForLand,
+  resolveEffectiveLighting,
+} from '../../domain/garden';
 import { useAppStore } from '../../store/useAppStore';
 import { GardenIllustration } from '../garden/GardenIllustration';
 
@@ -21,7 +25,7 @@ export function PlantingScreen() {
         <div className="scene">
           <GardenIllustration
             plants={landPlants}
-            night={data.lighting === 'night'}
+            night={resolveEffectiveLighting(data.lighting) === 'night'}
             planting={true}
             plantingSpeciesIndex={data.plants.length}
           />

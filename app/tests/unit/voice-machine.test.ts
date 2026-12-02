@@ -37,8 +37,13 @@ function createSimulatedSpeechAdapter(supported = true) {
   return {
     adapter,
     isActive: () => active,
-    emitResult: (transcripts: string[], resultId: string, isFinal = true) => {
-      latestCallbacks?.onResult({ transcripts, resultId, isFinal });
+    emitResult: (
+      transcripts: string[],
+      resultId: string,
+      isFinal = true,
+      mode: 'transcript' | 'voice-activity' = 'transcript'
+    ) => {
+      latestCallbacks?.onResult({ transcripts, resultId, isFinal, mode });
     },
     emitError: (code: Parameters<SpeechRecognitionCallbacks['onError']>[0]) => {
       latestCallbacks?.onError(code);
@@ -244,5 +249,19 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     useAppStore.getState().toggleSound();
     expect(useAppStore.getState().data.sound).toBe(true);
     expect(playedCues.at(-1)).toEqual({ cue: 'repetition', enabled: true });
+  });
+
+  it('accepts local on-device voice-activity fallback results for browsers blocking cloud ASR (e.g. Brave)', () => {
+    const speech = createSimulatedSpeechAdapter(true);
+    const tts = createSimulatedTtsAdapter(true);
+    configureMediaAdapters({ speech: speech.adapter, tts: tts.adapter });
+
+    useAppStore.getState().beginRitual(false);
+    useAppStore.getState().startRitualDraft();
+    useAppStore.getState().toggleMic();
+
+    speech.emitResult([], 'local-vad:1:100', true, 'voice-activity');
+    expect(useAppStore.getState().data.draft?.n).toBe(1);
+    expect(useAppStore.getState().repPulse).toBe(1);
   });
 });

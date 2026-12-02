@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatDisplayDate, getEffectiveDate } from '../domain/calendar';
+import { resolveEffectiveLighting } from '../domain/garden';
 import type { AppView } from '../domain/types';
 import { useAppStore } from '../store/useAppStore';
 import { Icon, type IconName } from './Icons';
@@ -39,10 +40,13 @@ export function AppShell({
 }) {
   const view = useAppStore((s) => s.view);
   const lighting = useAppStore((s) => s.data.lighting);
+  const clockTick = useAppStore((s) => s.clockTick);
   const offset = useAppStore((s) => s.data.offset);
   const navigate = useAppStore((s) => s.navigate);
   const beginRitual = useAppStore((s) => s.beginRitual);
 
+  void clockTick;
+  const effectiveLighting = resolveEffectiveLighting(lighting);
   const effectiveDate = getEffectiveDate(import.meta.env.DEV ? offset : 0, 0);
   const dateLabel = formatDisplayDate(effectiveDate);
 
@@ -92,7 +96,7 @@ export function AppShell({
           </div>
           <span className="desktop-crumb small">A space for your own pace.</span>
           <span className="tag">
-            <Icon name={lighting === 'night' ? 'moon' : 'sun'} /> {dateLabel}
+            <Icon name={effectiveLighting === 'night' ? 'moon' : 'sun'} /> {dateLabel}
           </span>
         </header>
 

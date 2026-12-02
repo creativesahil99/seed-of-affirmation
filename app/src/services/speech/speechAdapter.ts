@@ -20,12 +20,18 @@ export interface SpeechRecognitionResultPayload {
   transcripts: string[];
   isFinal: boolean;
   resultId: string;
+  /**
+   * 'transcript': matched via browser/OS SpeechRecognition text
+   * 'voice-activity': local on-device mic voice-activity fallback (used when browser blocks cloud ASR, e.g. Brave)
+   */
+  mode?: 'transcript' | 'voice-activity';
 }
 
 export interface SpeechRecognitionCallbacks {
   onResult: (payload: SpeechRecognitionResultPayload) => void;
   onError: (code: SpeechErrorCode) => void;
   onEnd: () => void;
+  onStatusHint?: (message: string) => void;
 }
 
 export interface SpeechRecognitionAdapter {
@@ -90,6 +96,23 @@ function getSpeechCtor(): BrowserSpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+function hasLocalMicApi(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof window !== 'undefined' &&
+    Boolean(
+      window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    )
+  );
+}
+
+export function isLikelyBraveBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return Boolean((navigator as unknown as { brave?: unknown }).brave);
+}
+
 function mapBrowserSpeechError(rawError?: string): SpeechErrorCode {
   switch (rawError) {
     case 'not-allowed':
@@ -112,6 +135,9 @@ export function getFriendlySpeechErrorMessage(code: SpeechErrorCode): string {
     case 'audio-capture':
       return 'No microphone was detected. Manual counting works anytime.';
     case 'network':
+      if (isLikelyBraveBrowser()) {
+        return 'Brave blocks Google cloud speech-to-text by default. Allow microphone access for local voice mode, or use Count repetition.';
+      }
       return 'Speech recognition needs a connection in this browser. Use Count repetition for offline practice.';
     case 'no-speech':
       return 'No voice detected. Tap the microphone to try again, or count manually.';
@@ -124,25 +150,179 @@ export function getFriendlySpeechErrorMessage(code: SpeechErrorCode): string {
   }
 }
 
+/**
+ * Web Speech adapter with transparent on-device Voice Activity fallback.
+ * - On Chrome/Edge/Safari: uses native Web SpeechRecognition for transcript matching.
+ * - On privacy browsers like Brave (which block Google's cloud speech endpoint) or Firefox:
+ *   automatically uses local-only Web Audio microphone energy detection (ZERO audio recorded/stored,
+ *   ZERO cloud calls) so speaking aloud still counts naturally while keeping manual counting ready.
+ */
 export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
   let active: BrowserSpeechRecognitionInstance | null = null;
   let sessionCounter = 0;
+  let preferLocalVoiceMode = isLikelyBraveBrowser() || getSpeechCtor() === null;
+  let stopLocalVadFn: (() => void) | null = null;
+
+  const stopLocalVad = () => {
+    const fn = stopLocalVadFn;
+    stopLocalVadFn = null;
+    fn?.();
+  };
+
+  const startLocalVoiceActivity = (sessionId: number, callbacks: SpeechRecognitionCallbacks) => {
+    if (!hasLocalMicApi()) {
+      callbacks.onError('unsupported');
+      return;
+    }
+
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let audioCtx: AudioContext | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let maxTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      cancelled = true;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (maxTimeout) {
+        clearTimeout(maxTimeout);
+        maxTimeout = null;
+      }
+      if (stream) {
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+        stream = null;
+      }
+      if (audioCtx) {
+        void audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      if (stopLocalVadFn === cleanup) {
+        stopLocalVadFn = null;
+      }
+    };
+
+    stopLocalVadFn = cleanup;
+    callbacks.onStatusHint?.(
+      'Listening locally with your mic (on-device voice mode)… Speak your affirmation aloud.'
+    );
+
+    void navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((mediaStream) => {
+        if (cancelled) {
+          for (const t of mediaStream.getTracks()) t.stop();
+          return;
+        }
+        stream = mediaStream;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.fftSize);
+        let speechAccumMs = 0;
+        let silenceAfterSpeechMs = 0;
+        let speechStarted = false;
+        const POLL_MS = 60;
+        const SPEECH_RMS_THRESHOLD = 0.025;
+        const MIN_SPEECH_MS = 480;
+        const END_SILENCE_MS = 650;
+
+        pollTimer = setInterval(() => {
+          if (cancelled) return;
+          analyser.getByteTimeDomainData(dataArray);
+          let sumSq = 0;
+          for (let i = 0; i < dataArray.length; i += 1) {
+            const norm = (dataArray[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          const rms = Math.sqrt(sumSq / dataArray.length);
+
+          if (rms >= SPEECH_RMS_THRESHOLD) {
+            speechStarted = true;
+            speechAccumMs += POLL_MS;
+            silenceAfterSpeechMs = 0;
+          } else if (speechStarted) {
+            silenceAfterSpeechMs += POLL_MS;
+            if (speechAccumMs >= MIN_SPEECH_MS && silenceAfterSpeechMs >= END_SILENCE_MS) {
+              cleanup();
+              callbacks.onResult({
+                transcripts: [],
+                isFinal: true,
+                resultId: `local-vad:${sessionId}:${Date.now()}`,
+                mode: 'voice-activity',
+              });
+            }
+          }
+        }, POLL_MS);
+
+        maxTimeout = setTimeout(() => {
+          if (cancelled) return;
+          const hadEnoughSpeech = speechAccumMs >= MIN_SPEECH_MS;
+          cleanup();
+          if (hadEnoughSpeech) {
+            callbacks.onResult({
+              transcripts: [],
+              isFinal: true,
+              resultId: `local-vad:${sessionId}:${Date.now()}`,
+              mode: 'voice-activity',
+            });
+          } else {
+            callbacks.onError('no-speech');
+          }
+        }, 9000);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        cleanup();
+        const name = err instanceof Error ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          callbacks.onError('not-allowed');
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          callbacks.onError('audio-capture');
+        } else {
+          callbacks.onError('unknown');
+        }
+      });
+  };
 
   return {
     kind: 'web',
     isSupported() {
-      return getSpeechCtor() !== null;
+      return getSpeechCtor() !== null || hasLocalMicApi();
     },
     start(callbacks) {
-      const Ctor = getSpeechCtor();
-      if (!Ctor) return false;
       this.stop();
+      sessionCounter += 1;
+      const currentSession = sessionCounter;
+
+      // On Brave or browsers without Web Speech API, go straight to private local mic voice detection
+      if (preferLocalVoiceMode && hasLocalMicApi()) {
+        startLocalVoiceActivity(currentSession, callbacks);
+        return true;
+      }
+
+      const Ctor = getSpeechCtor();
+      if (!Ctor) {
+        if (hasLocalMicApi()) {
+          startLocalVoiceActivity(currentSession, callbacks);
+          return true;
+        }
+        return false;
+      }
 
       try {
         const instance = new Ctor();
         active = instance;
-        sessionCounter += 1;
-        const currentSession = sessionCounter;
         let deliveredFinal = false;
 
         instance.lang = 'en-US';
@@ -169,13 +349,24 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
             transcripts,
             isFinal,
             resultId: `${currentSession}:${idx}:${transcripts[0] ?? ''}`,
+            mode: 'transcript',
           });
         };
 
         instance.onerror = (event) => {
           if (active !== instance) return;
           active = null;
-          callbacks.onError(mapBrowserSpeechError(event?.error));
+          const code = mapBrowserSpeechError(event?.error);
+          // If browser blocks cloud speech service (e.g. Brave network error while online), switch to local mic voice mode
+          if (
+            (code === 'network' || code === 'service-not-allowed') &&
+            hasLocalMicApi()
+          ) {
+            preferLocalVoiceMode = true;
+            startLocalVoiceActivity(currentSession, callbacks);
+            return;
+          }
+          callbacks.onError(code);
         };
 
         instance.onend = () => {
@@ -188,10 +379,16 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
         return true;
       } catch {
         active = null;
+        if (hasLocalMicApi()) {
+          preferLocalVoiceMode = true;
+          startLocalVoiceActivity(currentSession, callbacks);
+          return true;
+        }
         return false;
       }
     },
     stop() {
+      stopLocalVad();
       const prev = active;
       active = null;
       if (prev) {

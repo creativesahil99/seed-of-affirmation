@@ -6,6 +6,7 @@ import {
   getGardenStageLabel,
   getPlantsForLand,
   isGardenThirsty,
+  resolveEffectiveLighting,
 } from '../../src/domain/garden';
 import type { PlantRecord } from '../../src/domain/types';
 
@@ -59,5 +60,15 @@ describe('garden domain logic', () => {
     expect(clampLandIndex(-1, 60)).toBe(0);
     expect(getPlantsForLand(plants, 0)).toHaveLength(30);
     expect(getPlantsForLand(plants, 1)).toHaveLength(2);
+  });
+
+  it('resolves auto day/night lighting from the user local clock and honors manual overrides', () => {
+    expect(resolveEffectiveLighting('auto', new Date(2026, 11, 2, 5, 59))).toBe('night');
+    expect(resolveEffectiveLighting('auto', new Date(2026, 11, 2, 6, 0))).toBe('morning');
+    expect(resolveEffectiveLighting('auto', new Date(2026, 11, 2, 18, 59))).toBe('morning');
+    expect(resolveEffectiveLighting('auto', new Date(2026, 11, 2, 19, 0))).toBe('night');
+    expect(resolveEffectiveLighting('auto', new Date(2026, 11, 2, 23, 30))).toBe('night');
+    expect(resolveEffectiveLighting('morning', new Date(2026, 11, 2, 22, 0))).toBe('morning');
+    expect(resolveEffectiveLighting('night', new Date(2026, 11, 2, 10, 0))).toBe('night');
   });
 });

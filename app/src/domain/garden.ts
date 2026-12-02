@@ -1,7 +1,24 @@
 import { addDaysToDateKey } from './calendar';
-import type { PlantRecord } from './types';
+import type { LightingMode, LightingPreference, PlantRecord } from './types';
 
 export const GARDEN_CAPACITY_PER_LAND = 30;
+export const DAYLIGHT_START_HOUR = 6; // 06:00 local time
+export const NIGHT_START_HOUR = 19; // 19:00 (7:00 PM) local time
+
+/**
+ * Resolves the effective garden lighting using the user's local timezone clock when set to 'auto'
+ * (06:00-18:59 -> morning, 19:00-05:59 -> night), while honoring explicit manual overrides.
+ */
+export function resolveEffectiveLighting(
+  preference: LightingPreference,
+  now: Date = new Date()
+): LightingMode {
+  if (preference === 'morning' || preference === 'night') {
+    return preference;
+  }
+  const localHour = now.getHours();
+  return localHour >= DAYLIGHT_START_HOUR && localHour < NIGHT_START_HOUR ? 'morning' : 'night';
+}
 
 export const FLOWER_COLORS: readonly string[] = [
   '#ef5680',

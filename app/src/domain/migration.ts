@@ -62,7 +62,7 @@ const BaseStateFields = {
   reminder: ReminderSchema.default(''),
   motion: z.boolean().default(true),
   sound: z.boolean().default(false),
-  lighting: z.enum(['morning', 'night']).default('morning'),
+  lighting: z.enum(['auto', 'morning', 'night']).default('auto'),
   land: z.number().int().min(0).default(0),
   draft: DraftSchema.default(null),
 };
@@ -94,7 +94,7 @@ export function createFreshState(timezone: string = getLocalTimezone()): AppStat
     reminder: '',
     motion: true,
     sound: false,
-    lighting: 'morning',
+    lighting: 'auto',
     land: 0,
     draft: null,
     timezone,
