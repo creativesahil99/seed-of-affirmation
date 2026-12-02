@@ -1,0 +1,147 @@
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import type {
+  SpeechRecognitionAdapter,
+  SpeechRecognitionCallbacks,
+  TtsAdapter,
+  TtsCallbacks,
+} from '../speech/speechAdapter';
+import { isNativePlatform } from './platform';
+
+export function createNativeSpeechAdapter(): SpeechRecognitionAdapter {
+  let activeSession = 0;
+  let running = false;
+
+  return {
+    kind: 'native',
+    isSupported() {
+      return isNativePlatform();
+    },
+    start(callbacks: SpeechRecognitionCallbacks) {
+      if (!isNativePlatform()) return false;
+      this.stop();
+
+      activeSession += 1;
+      const sessionId = activeSession;
+      running = true;
+
+      void (async () => {
+        try {
+          const { available } = await SpeechRecognition.available();
+          if (activeSession !== sessionId) return;
+          if (!available) {
+            running = false;
+            callbacks.onError('unsupported');
+            return;
+          }
+
+          let perms = await SpeechRecognition.checkPermissions();
+          if (perms.speechRecognition !== 'granted') {
+            perms = await SpeechRecognition.requestPermissions();
+          }
+          if (activeSession !== sessionId) return;
+          if (perms.speechRecognition !== 'granted') {
+            running = false;
+            callbacks.onError('not-allowed');
+            return;
+          }
+
+          const result = await SpeechRecognition.start({
+            language: 'en-US',
+            maxResults: 3,
+            prompt: 'Speak your affirmation gently',
+            partialResults: false,
+            popup: false,
+          });
+          if (activeSession !== sessionId) return;
+          running = false;
+
+          const matches = result?.matches ?? [];
+          if (matches.length > 0) {
+            callbacks.onResult({
+              transcripts: matches,
+              isFinal: true,
+              resultId: `native:${sessionId}:${matches[0]}`,
+            });
+          } else {
+            callbacks.onError('no-speech');
+          }
+        } catch (err) {
+          if (activeSession !== sessionId) return;
+          running = false;
+          const message = err instanceof Error ? err.message.toLowerCase() : '';
+          if (message.includes('permission') || message.includes('denied')) {
+            callbacks.onError('not-allowed');
+          } else if (message.includes('network')) {
+            callbacks.onError('network');
+          } else if (message.includes('no match') || message.includes('speech')) {
+            callbacks.onError('no-speech');
+          } else {
+            callbacks.onError('unknown');
+          }
+        }
+      })();
+
+      return true;
+    },
+    stop() {
+      activeSession += 1;
+      if (running) {
+        running = false;
+        void SpeechRecognition.stop().catch(() => {});
+      }
+    },
+  };
+}
+
+export function createNativeTtsAdapter(): TtsAdapter {
+  let speaking = false;
+  let activeToken = 0;
+
+  return {
+    kind: 'native',
+    isSupported() {
+      return isNativePlatform();
+    },
+    isSpeaking() {
+      return speaking;
+    },
+    speak(text: string, callbacks?: TtsCallbacks) {
+      if (!isNativePlatform()) return false;
+      this.cancel();
+
+      activeToken += 1;
+      const token = activeToken;
+      speaking = true;
+      callbacks?.onStart?.();
+
+      void TextToSpeech.speak({
+        text,
+        lang: 'en-US',
+        rate: 0.85,
+        pitch: 1.0,
+        volume: 1.0,
+        category: 'ambient',
+      })
+        .then(() => {
+          if (activeToken !== token) return;
+          speaking = false;
+          callbacks?.onEnd?.();
+        })
+        .catch(() => {
+          if (activeToken !== token) return;
+          speaking = false;
+          callbacks?.onError?.();
+        });
+
+      return true;
+    },
+    cancel() {
+      activeToken += 1;
+      if (speaking) {
+        speaking = false;
+        void TextToSpeech.stop().catch(() => {});
+      }
+    },
+  };
+}

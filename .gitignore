@@ -1,6 +1,12 @@
 node_modules/
 dist/
 app/functions/lib/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/keystore.properties
+app/android/app/src/main/assets/public/
 .firebaserc
 .env
 .env.*

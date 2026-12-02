@@ -36,6 +36,16 @@ import {
   type AuthAdapter,
   type AuthUserSnapshot,
 } from '../services/auth/authAdapter';
+import { createHapticsAdapter, type HapticsAdapter } from '../services/native/nativeHapticsAdapter';
+import {
+  cancelNativeDailyReminder,
+  scheduleNativeDailyReminder,
+} from '../services/native/nativeNotificationsAdapter';
+import {
+  createNativeSpeechAdapter,
+  createNativeTtsAdapter,
+} from '../services/native/nativeSpeechAdapter';
+import { isNativePlatform } from '../services/native/platform';
 import {
   parseViewFromLocation,
   syncLocationToView,
@@ -65,26 +75,33 @@ import {
   removeOutboxOp,
 } from '../services/sync/outbox';
 
-let speechAdapter: SpeechRecognitionAdapter = createWebSpeechAdapter();
-let ttsAdapter: TtsAdapter = createWebTtsAdapter();
+let speechAdapter: SpeechRecognitionAdapter = isNativePlatform()
+  ? createNativeSpeechAdapter()
+  : createWebSpeechAdapter();
+let ttsAdapter: TtsAdapter = isNativePlatform()
+  ? createNativeTtsAdapter()
+  : createWebTtsAdapter();
 let soundAdapter: SoundAdapter = createWebSoundAdapter();
+let hapticsAdapter: HapticsAdapter = createHapticsAdapter();
 let authAdapter: AuthAdapter = createFirebaseAuthAdapter();
 let cloudSyncAdapter: CloudSyncAdapter = createFirebaseCloudSyncAdapter();
 
 /**
- * Allows Phase 03/04 tests and future Capacitor native shells (Phases 06-07)
+ * Allows Phase 03/04/06 tests and native shells
  * to inject platform-specific or simulated adapters cleanly.
  */
 export function configureMediaAdapters(adapters: {
   speech?: SpeechRecognitionAdapter;
   tts?: TtsAdapter;
   sound?: SoundAdapter;
+  haptics?: HapticsAdapter;
 }): void {
   speechAdapter.stop();
   ttsAdapter.cancel();
   if (adapters.speech) speechAdapter = adapters.speech;
   if (adapters.tts) ttsAdapter = adapters.tts;
   if (adapters.sound) soundAdapter = adapters.sound;
+  if (adapters.haptics) hapticsAdapter = adapters.haptics;
 }
 
 export function configureCloudAdapters(adapters: {
@@ -699,12 +716,15 @@ export const useAppStore = create<AppStore>((set, get) => {
 
       if (nextCount === TOTAL_REPETITIONS) {
         soundAdapter.play('stage-up', nextData.sound);
+        hapticsAdapter.trigger('stage-up', nextData.motion);
         navigate('bloom');
       } else if (nextCount % 5 === 0) {
         soundAdapter.play('stage-up', nextData.sound);
+        hapticsAdapter.trigger('stage-up', nextData.motion);
         showToast('A little more growth. Beautiful.');
       } else {
         soundAdapter.play('repetition', nextData.sound);
+        hapticsAdapter.trigger('repetition', nextData.motion);
       }
     },
 
@@ -848,6 +868,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({ data: nextState });
       persistState(nextState);
       soundAdapter.play('celebrate', nextState.sound);
+      hapticsAdapter.trigger('celebrate', nextState.motion);
       navigate('celebrate');
 
       if (cloudSyncAdapter.enabled && completedDraft) {
@@ -907,6 +928,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({ data: nextData, waterAnimation: true });
       persistState(nextData);
       soundAdapter.play('water', nextData.sound);
+      hapticsAdapter.trigger('water', nextData.motion);
       showToast('Your garden is refreshed.');
 
       if (waterTimerId) clearTimeout(waterTimerId);
@@ -964,7 +986,13 @@ export const useAppStore = create<AppStore>((set, get) => {
       const nextData: AppStateV2 = { ...data, reminder: time };
       set({ data: nextData });
       persistState(nextData);
-      showToast('Reminder preference saved.');
+      if (isNativePlatform()) {
+        void scheduleNativeDailyReminder(time).then((res) => {
+          showToast(res.message);
+        });
+      } else {
+        showToast('Reminder preference saved.');
+      }
     },
 
     removeReminder: () => {
@@ -972,6 +1000,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       const nextData: AppStateV2 = { ...data, reminder: '' };
       set({ data: nextData });
       persistState(nextData);
+      if (isNativePlatform()) {
+        void cancelNativeDailyReminder();
+      }
       showToast('Reminder removed.');
     },
 

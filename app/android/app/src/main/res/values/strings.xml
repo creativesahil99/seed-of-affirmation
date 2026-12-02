@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Seed of Affirmation</string>
+    <string name="title_activity_main">Seed of Affirmation</string>
+    <string name="package_name">com.seedofaffirmation.app</string>
+    <string name="custom_url_scheme">com.seedofaffirmation.app</string>
+</resources>

@@ -5,27 +5,33 @@
 - [x] Phase 02 production frontend completed in `app/` (`4126f9a`, `7c5b5b1`) — approved by user.
 - [x] Phase 03 voice and motion completed in `app/` (`2126d22`) — approved by user.
 - [x] Phase 04 Firebase backend, Auth, rules, Cloud Functions & offline sync completed in `app/` (`c006610`) — approved by user.
-- [x] Phase 05 PWA, offline shell, Web Push opt-in, privacy disclosures & Hosting preview runbook completed in `app/` — pending user review & optional HTTPS preview approval before Phase 06.
-- [ ] Phase 06 Android
+- [x] Phase 05 PWA, offline shell, Web Push opt-in, privacy disclosures & Hosting preview runbook completed in `app/` (`539c1e4`) — approved by user.
+- [x] Phase 06 Android Capacitor 8 integration, native adapters & Android Studio/AAB guide completed in `app/` — pending user review & native APK build once Android Studio/JDK are installed.
 - [ ] Phase 07 iOS
 - [ ] Phase 08 AI and billing
 - [ ] Phase 09 release
 
-## Phase 05 Evidence & Summary (2 Dec 2026)
+## Phase 06 Evidence & Summary (2 Dec 2026)
+- **Toolchain Check (Windows):** `java`, `javac`, `adb`, `ANDROID_HOME`, and `JAVA_HOME` are not yet installed on this machine; native `.apk`/`.aab` compilation and Android Emulator execution are therefore blocked until Android Studio + Android SDK + JDK are installed (documented in `docs/ANDROID_GUIDE.md`).
 - **Implemented in `app/` & `docs/`:**
-  - **PWA Manifest, Icons & Workbox Service Worker:** Installed `vite-plugin-pwa@^2.0.0`, configured `VitePWA({ registerType: 'prompt', injectRegister: false })` in `app/vite.config.ts`, copied cleared brand icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) into `app/public/`, added iOS Home-Screen meta tags in `app/index.html`, and split vendor bundles (`index-*.js` 27.23 kB gzip, `react-vendor` 95.17 kB gzip, `firebase-vendor` 173.45 kB gzip).
-  - **Native-Safe Service Worker Registration & Update UX:** Implemented `src/services/pwa/registerPwa.ts` (`shouldRegisterWebServiceWorker` strictly skips SW registration inside Capacitor native shells) and `src/components/PwaUpdateBanner.tsx` (controlled refresh prompt that never interrupts active rituals or planting).
-  - **Web Push & Reminder Permission Adapter:** Implemented `src/services/notifications/reminderAdapter.ts` with honest platform detection (HTTPS requirement, iOS Safari Home-Screen install requirement, denied/unsupported states, explicit opt-in button in `ProfileScreen.tsx`, `VITE_FIREBASE_VAPID_KEY` template in `.env.example`).
-  - **Privacy Disclosures & Safe Analytics Boundary:** Added `Privacy & disclosures` modal in `ProfileScreen.tsx` / `AppModals.tsx` (non-medical disclaimer, zero raw audio stored, remote speech disclosure, virtual plants ≠ physical trees) and PII-stripping milestone boundary in `src/services/analytics/analyticsAdapter.ts` (disabled by default).
-  - **HTTPS Preview Deployment Runbook:** Authored `docs/PWA_BETA_DEPLOY.md` covering explicit Firebase Hosting site creation (Oct 15 2026 requirement), expiring HTTPS preview channel deploy (`firebase hosting:channel:deploy beta-preview --expires 7d`), and real-device Android Chrome / iPhone Safari verification checklist. **No live deployment or paid service was triggered.**
+  - **Matching Capacitor `8.x` Stack:** Installed `@capacitor/core@^8.6.0`, `@capacitor/cli@^8.6.0`, `@capacitor/android@^8.6.0`, `@capacitor/haptics@^8.0.0`, `@capacitor/local-notifications@^8.0.0`, `@capacitor-community/speech-recognition@^8.0.0`, and `@capacitor-community/text-to-speech@^8.0.2`.
+  - **Capacitor & Android Project Setup:** Created `app/capacitor.config.ts` (`webDir: 'dist'`, `allowMixedContent: false`, provisional `appId: 'com.seedofaffirmation.app'` pending user confirmation before release signing), added `app/android/` via `npx cap add android`, synced via `npx cap sync android` (all 4 native plugins detected cleanly), and updated `app/android/app/src/main/AndroidManifest.xml` with `RECORD_AUDIO`, `POST_NOTIFICATIONS`, Android 11+ `<queries>` (`RecognitionService` & `TTS_SERVICE`), and `android:allowBackup="false"`.
+  - **Typed Native Adapters (`app/src/services/native/`):**
+    - `platform.ts`: Runtime web vs. Android/iOS detection (`Capacitor.isNativePlatform()`).
+    - `nativeSpeechAdapter.ts`: Native Android/iOS SpeechRecognition & TextToSpeech adapters with permission checks, cancellation, and anti-self-count `isSpeaking()` tracking.
+    - `nativeHapticsAdapter.ts`: Subtle native haptics on repetition, stage growth, watering, and celebration (no-op on web and strictly respects `motion: false`).
+    - `nativeNotificationsAdapter.ts`: Daily repeating local reminder scheduler (deterministic ID `1001`, permission check/request, clean reschedule/cancel).
+    - Wired automatic Web vs. Native adapter selection into `src/store/useAppStore.ts`.
+  - **Build, QA & Release Signing Guide:** Authored `docs/ANDROID_GUIDE.md` covering Android Studio/JDK/SDK setup, debug APK (`gradlew assembleDebug`), physical device QA checklist, confirming final unique Application ID, external keystore generation (no signing keys in repo), and Play App Signing `.aab` (`gradlew bundleRelease`). No store upload performed.
 - **Tests & Checks Actually Performed:**
-  - `npm --prefix app run lint` (`eslint .`): **Passed** (0 errors, 0 warnings).
-  - `npm --prefix app run typecheck` (`tsc -b --noEmit`): **Passed** (0 errors).
-  - `npm --prefix app run test` (`vitest run`): **Passed** — 10 test files, **32/32** tests passing (including 3 new tests in `tests/unit/pwa-notifications.test.ts` verifying native SW skip, iOS Home-Screen Web Push detection, and analytics PII stripping).
-  - `npm --prefix app run build` (`tsc -b && vite build`): **Passed** (3.26s; generated `dist/manifest.webmanifest`, `dist/sw.js`, `dist/workbox-2fbc6a65.js` precaching 16 entries, zero dev tools in `dist/`).
-  - `npm --prefix app run test:e2e` (Playwright Chromium `159.0.8154.6`): **Passed** — 2/2 suites passing (6.2s production preview verifying `manifest.webmanifest` HTTP 200 + icons, live Workbox `sw.js` activation, **real offline reload (`context.setOffline(true)` → `page.reload()`) preserving `1 / 30 plants`**, and dev tools absent; 7.8s dev responsive suite verifying Privacy modal and `docs/screenshots/phase-05/`).
+  - `npm --prefix app run lint`: **Passed** (0 errors, 0 warnings).
+  - `npm --prefix app run typecheck`: **Passed** (0 errors).
+  - `npm --prefix app run test`: **Passed** — 11 test files, **36/36** tests passing (including 4 new tests in `tests/unit/native-adapters.test.ts` verifying web safety, `HH:MM` reminder parsing, local `dist/` Capacitor config, and `AndroidManifest.xml` permissions/queries).
+  - `npm --prefix app run build`: **Passed** (4.07s).
+  - `npx cap sync android`: **Passed** (0.396s; 4 Android plugins synced cleanly).
+  - `npm --prefix app run test:e2e`: **Passed** — 2/2 Playwright Chromium regression suites passing (6.0s production preview + 8.3s dev responsive suite; `docs/screenshots/phase-06/`).
   - `reference/` verified untouched.
-- **Limitations & Real-Device Items Not Yet Executed (Truthfully Reported):**
-  - **Hosted HTTPS install, real phone microphone, and real Web Push delivery** require deploying `app/dist/` to an HTTPS preview URL (e.g., Firebase Hosting preview channel via `docs/PWA_BETA_DEPLOY.md`) and testing on physical Android Chrome and iPhone Safari devices. Those real-device tests were **not** performed locally on this Windows machine.
-  - **Transitive npm audit notices:** `vite-plugin-pwa` / `firebase` surface 8 transitive npm audit notices in `app/` (`npm audit` reported 4 moderate, 4 high, mostly build/Workbox/Firebase subdependencies); review before public beta launch.
-- **Next Recommended Phase:** Review Phase 05 screenshots & `docs/PWA_BETA_DEPLOY.md`, optionally run a user-approved HTTPS preview channel deploy for real-phone beta testing, or approve **Phase 06 — Android Capacitor (`prompts/06_ANDROID.md`)**.
+- **Blockers / Unverified Native Runtime Items (Truthfully Reported):**
+  - **Debug APK compilation & Android Emulator / Physical Device QA NOT executed locally:** Blocked because Android Studio, Android SDK (`ANDROID_HOME`), and Java (`JAVA_HOME`) are not installed on this Windows host. Real Android microphone recognition, native TTS, background local notifications, haptics, and safe-area gesture bar layout must be verified on an emulator and physical Android device once Android Studio is installed.
+  - **Application ID confirmation required before release signing:** `com.seedofaffirmation.app` is a provisional placeholder.
+- **Next Recommended Phase:** Review Phase 06 changes & `docs/ANDROID_GUIDE.md` (and confirm your final unique reverse-domain Application ID), then approve **Phase 07 — iOS Capacitor (`prompts/07_IOS.md`)**.
