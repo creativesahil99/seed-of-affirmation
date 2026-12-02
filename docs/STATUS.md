@@ -6,10 +6,33 @@
 - [x] Phase 03 voice and motion completed in `app/` (`2126d22`) — approved by user.
 - [x] Phase 04 Firebase backend, Auth, rules, Cloud Functions & offline sync completed in `app/` (`c006610`) — approved by user.
 - [x] Phase 05 PWA, offline shell, Web Push opt-in, privacy disclosures & Hosting preview runbook completed in `app/` (`539c1e4`) — approved by user.
-- [x] Phase 06 Android Capacitor 8 integration, native adapters & Android Studio/AAB guide completed in `app/` — pending user review & native APK build once Android Studio/JDK are installed.
-- [ ] Phase 07 iOS
+- [x] Phase 06 Android Capacitor 8 integration, native adapters & Android Studio/AAB guide completed in `app/` — approved by user (with subsequent UX/audio polish commits `a173ca9`, `4bb9649`, `c1dd56b`).
+- [x] Phase 07 iOS Capacitor 8 integration, `Info.plist` permissions, safe areas, Sign in with Apple & macOS/TestFlight guide completed in `app/` — pending user review & macOS/Xcode build/signing.
 - [ ] Phase 08 AI and billing
 - [ ] Phase 09 release
+
+## Phase 07 Evidence & Summary (2 Dec 2026)
+- **Toolchain Check (Windows):** This workspace runs on Windows; macOS and Xcode are not available on this host. Native iOS `.ipa` compilation, code signing, iOS Simulator execution, and TestFlight archiving were **not** performed and require macOS + Xcode (or an approved macOS CI runner), documented explicitly in `docs/IOS_GUIDE.md`.
+- **Implemented in `app/` & `docs/`:**
+  - **Capacitor `8.x` iOS Platform & Swift Package Manager:** Installed `@capacitor/ios@^8.6.0`, configured `ios: { contentInset: 'automatic', limitsNavigationsToAppBoundDomains: true }` in `app/capacitor.config.ts`, generated `app/ios/` via `npx cap add ios`, and synced via `npx cap sync ios` (Swift Package Manager `app/ios/App/CapApp-SPM/Package.swift` cleanly wired all 4 native plugins: `@capacitor-community/speech-recognition@8.0.0`, `@capacitor-community/text-to-speech@8.0.2`, `@capacitor/haptics@8.0.2`, `@capacitor/local-notifications@8.3.1`).
+  - **iOS Privacy & Export Compliance (`app/ios/App/App/Info.plist`):** Added calm, transparent `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` strings plus `ITSAppUsesNonExemptEncryption = false`.
+  - **iOS Safe Areas (`app/src/styles/layout.css` + `app/index.html`):** Verified `viewport-fit=cover` and updated mobile `.main` padding to apply `env(safe-area-inset-top)`, `env(safe-area-inset-bottom)`, `env(safe-area-inset-left)`, and `env(safe-area-inset-right)` for Dynamic Island, notch, and Home Indicator clearance.
+  - **Sign in with Apple (Apple Guideline 4.8):** Added `linkOrSignInApple()` using Firebase `OAuthProvider('apple.com')` with anonymous-account linking and collision recovery in `app/src/services/auth/authAdapter.ts` and `app/src/store/useAppStore.ts`, plus a **Continue with Apple** button alongside **Continue with Google** in `app/src/features/modals/AppModals.tsx`. Updated reminder modal copy to reflect Android & iOS native scheduling.
+  - **Git Hygiene (`.gitignore`):** Ignored generated `app/ios/App/App/public/`, `Pods/`, `DerivedData/`, and `*.xcarchive` artifacts while keeping Xcode project/SPM/`Info.plist` sources cleanly tracked.
+  - **macOS Build, Real-iPhone QA & TestFlight Guide:** Authored `docs/IOS_GUIDE.md` covering Bundle ID (`com.seedofaffirmation.app` provisional) & Apple Developer Team confirmation, macOS/Xcode/SPM sync workflow, Sign in with Apple Firebase & Apple Developer Portal setup, real-iPhone QA checklist, and TestFlight validation/archive steps (no store upload performed).
+- **Tests & Checks Actually Performed:**
+  - `npm --prefix app run lint`: **Passed** (0 errors, 0 warnings).
+  - `npm --prefix app run typecheck`: **Passed** (0 errors).
+  - `npm --prefix app run test`: **Passed** — 12 test files, **44/44** tests passing (including 5 new tests in `tests/unit/ios-config.test.ts` validating `capacitor.config.ts` iOS settings, `Info.plist` privacy/encryption keys, `Package.swift` 4-plugin wiring, safe-area CSS insets, and `linkOrSignInApple()` local guard).
+  - `npm --prefix app run build`: **Passed** (565ms Vite + Workbox SW precaching 45 entries / 1556.20 KiB).
+  - `npx cap sync ios`: **Passed** (0.317s; 4 iOS SPM plugins synced cleanly).
+  - `npx cap sync android`: **Passed** (0.682s; 4 Android plugins synced cleanly).
+  - `npm --prefix app run test:e2e`: **Passed** — 2/2 Playwright Chromium suites passing (`6.2s` production preview + `7.8s` dev responsive suite; 14 screenshots saved in `docs/screenshots/phase-07/`).
+  - `reference/` verified untouched.
+- **Blockers / Unverified Native Runtime Items (Truthfully Reported):**
+  - **iOS Build, Signing, Simulator & Physical iPhone QA NOT executed locally:** Blocked because this environment runs on Windows (no macOS/Xcode). Must be verified on macOS + Xcode and a physical iPhone per `docs/IOS_GUIDE.md` before TestFlight upload.
+  - **Bundle ID & Apple Developer Team confirmation required before signing:** `com.seedofaffirmation.app` is a provisional placeholder.
+- **Next Recommended Phase:** Review Phase 07 changes & `docs/IOS_GUIDE.md`, then approve **Phase 08 — AI & Billing (`prompts/08_AI_BILLING.md`)**.
 
 ## Phase 06 Evidence & Summary (2 Dec 2026)
 - **Toolchain Check (Windows):** `java`, `javac`, `adb`, `ANDROID_HOME`, and `JAVA_HOME` are not yet installed on this machine; native `.apk`/`.aab` compilation and Android Emulator execution are therefore blocked until Android Studio + Android SDK + JDK are installed (documented in `docs/ANDROID_GUIDE.md`).

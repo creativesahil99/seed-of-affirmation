@@ -14,6 +14,7 @@ function AccountModalContent() {
   const linkEmailAccount = useAppStore((s) => s.linkEmailAccount);
   const signInEmailAccount = useAppStore((s) => s.signInEmailAccount);
   const linkOrSignInGoogle = useAppStore((s) => s.linkOrSignInGoogle);
+  const linkOrSignInApple = useAppStore((s) => s.linkOrSignInApple);
   const closeModal = useAppStore((s) => s.closeModal);
   const beginRitual = useAppStore((s) => s.beginRitual);
 
@@ -155,6 +156,21 @@ function AccountModalContent() {
           Continue with Google
         </Button>
         <Button
+          variant="outline"
+          fullWidth
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await linkOrSignInApple();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Continue with Apple
+        </Button>
+        <Button
           variant="text"
           fullWidth
           onClick={() => setMode(mode === 'create' ? 'signin' : 'create')}
@@ -190,8 +206,8 @@ function ReminderModalContent() {
       <div className="eyebrow">Your daily moment</div>
       <h2 className="mt">When would you like to grow?</h2>
       <p>
-        Set a morning or bedtime reminder preference. Background notifications will be connected in
-        Phases 05–07.
+        Set a morning or bedtime reminder preference. Native daily reminders schedule on Android
+        and iOS; browser reminders appear while the app is open.
       </p>
       <div className="actions">
         <Button variant="secondary" onClick={() => setTime('07:00')}>

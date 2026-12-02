@@ -192,7 +192,8 @@
     display: none;
   }
   .main {
-    padding: 17px 16px calc(95px + env(safe-area-inset-bottom));
+    padding: calc(17px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+      calc(95px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   }
   .topbar {
     margin-bottom: 23px;

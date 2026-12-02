@@ -7,6 +7,10 @@ app/android/app/build/
 app/android/local.properties
 app/android/keystore.properties
 app/android/app/src/main/assets/public/
+app/ios/App/App/public/
+app/ios/App/Pods/
+app/ios/DerivedData/
+*.xcarchive
 .firebaserc
 .env
 .env.*

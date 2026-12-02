@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   linkWithCredential,
   linkWithPopup,
+  OAuthProvider,
   onAuthStateChanged,
   signInAnonymously,
   signInWithEmailAndPassword,
@@ -38,6 +39,7 @@ export interface AuthAdapter {
   ): Promise<AuthLinkResult>;
   signInEmailAccount(email: string, password: string): Promise<AuthUserSnapshot>;
   linkOrSignInGoogle(): Promise<AuthLinkResult>;
+  linkOrSignInApple(): Promise<AuthLinkResult>;
   signOut(): Promise<void>;
 }
 
@@ -75,6 +77,9 @@ export function createLocalAuthAdapter(): AuthAdapter {
       throw new Error('Firebase Auth is not configured in this environment yet.');
     },
     async linkOrSignInGoogle() {
+      throw new Error('Firebase Auth is not configured in this environment yet.');
+    },
+    async linkOrSignInApple() {
       throw new Error('Firebase Auth is not configured in this environment yet.');
     },
     async signOut() {
@@ -147,6 +152,37 @@ export function createFirebaseAuthAdapter(): AuthAdapter {
     },
     async linkOrSignInGoogle() {
       const provider = new GoogleAuthProvider();
+      const current = auth.currentUser;
+
+      if (current && current.isAnonymous) {
+        try {
+          const linked = await linkWithPopup(current, provider);
+          return {
+            user: mapFirebaseUser(linked.user),
+            mergedFromCollision: false,
+          };
+        } catch (err) {
+          if (getAuthErrorCode(err) === 'auth/credential-already-in-use') {
+            const signedIn = await signInWithPopup(auth, provider);
+            return {
+              user: mapFirebaseUser(signedIn.user),
+              mergedFromCollision: true,
+            };
+          }
+          throw err;
+        }
+      }
+
+      const signedIn = await signInWithPopup(auth, provider);
+      return {
+        user: mapFirebaseUser(signedIn.user),
+        mergedFromCollision: false,
+      };
+    },
+    async linkOrSignInApple() {
+      const provider = new OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
       const current = auth.currentUser;
 
       if (current && current.isAnonymous) {

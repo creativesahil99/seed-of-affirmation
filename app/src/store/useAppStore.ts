@@ -178,6 +178,7 @@ export interface AppStore {
   linkEmailAccount: (displayName: string, email: string, password: string) => Promise<boolean>;
   signInEmailAccount: (email: string, password: string) => Promise<boolean>;
   linkOrSignInGoogle: () => Promise<boolean>;
+  linkOrSignInApple: () => Promise<boolean>;
   signOutCloudAccount: () => Promise<void>;
   deleteCloudAccount: () => Promise<boolean>;
   exportCloudAccountJson: () => Promise<string>;
@@ -542,6 +543,35 @@ export const useAppStore = create<AppStore>((set, get) => {
         return true;
       } catch (err) {
         get().showToast(err instanceof Error ? err.message : 'Google sign-in was cancelled.');
+        return false;
+      }
+    },
+
+    linkOrSignInApple: async () => {
+      try {
+        const localSnapshot = get().data;
+        const result = await authAdapter.linkOrSignInApple();
+        const nextData: AppStateV2 = {
+          ...localSnapshot,
+          profile: result.user.displayName ? { name: result.user.displayName } : localSnapshot.profile,
+        };
+        set({ authUser: result.user, data: nextData, modal: null });
+        persistState(nextData);
+        if (cloudSyncAdapter.enabled) {
+          if (Object.keys(nextData.sessions).length > 0) {
+            await enqueueOutboxOp(buildGuestImportPayload(nextData));
+          }
+          await get().flushSyncOutbox();
+        }
+        get().navigate('garden');
+        get().showToast(
+          result.mergedFromCollision
+            ? 'Signed in with Apple and preserved your guest progress.'
+            : 'Connected with Apple.'
+        );
+        return true;
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Apple sign-in was cancelled.');
         return false;
       }
     },
