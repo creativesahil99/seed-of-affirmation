@@ -27,6 +27,7 @@ export function ProfileScreen() {
   const importProgressJson = useAppStore((s) => s.importProgressJson);
   const flushSyncOutbox = useAppStore((s) => s.flushSyncOutbox);
   const signOutCloudAccount = useAppStore((s) => s.signOutCloudAccount);
+  const restoreExpansionPurchases = useAppStore((s) => s.restoreExpansionPurchases);
 
   const [reminderInput, setReminderInput] = useState(data.reminder || '07:00');
   const [notifReport, setNotifReport] = useState(() =>
@@ -122,8 +123,8 @@ export function ProfileScreen() {
           <div className="mt">
             <h3>Daily reminder</h3>
             <p className="small mt">
-              Choose a preferred time. Background push and native reminders will be connected in
-              Phases 05–07; right now reminders check only while the app is open.
+              Choose a preferred time. Native Android and iOS apps schedule repeating local
+              reminders; browser tabs check while the app is open.
             </p>
             <div className="actions">
               <Button variant="secondary" onClick={() => setReminderInput('07:00')}>
@@ -198,9 +199,16 @@ export function ProfileScreen() {
               {data.capacity} available plant spaces across {gardenCount} garden
               {gardenCount === 1 ? '' : 's'}.
             </p>
-            <div className="mt">
+            <div className="mt stack">
               <Button variant="secondary" fullWidth onClick={() => navigate('expand')}>
                 View expansion · $1
+              </Button>
+              <Button
+                variant="outline"
+                fullWidth
+                onClick={() => void restoreExpansionPurchases()}
+              >
+                Restore purchases
               </Button>
             </div>
           </section>

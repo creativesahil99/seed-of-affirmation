@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-07');
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-08');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 async function assertNoHorizontalOverflow(page: import('@playwright/test').Page) {

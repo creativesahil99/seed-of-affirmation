@@ -43,6 +43,8 @@ export interface RitualDraft {
   n: number; // 0..25
   intention: IntentionKey;
   practice: boolean;
+  quotes?: string[];
+  quoteSource?: 'curated' | 'ai';
 }
 
 export interface AppStateV2 {

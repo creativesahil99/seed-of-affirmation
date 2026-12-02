@@ -31,12 +31,23 @@ import type {
   LightingPreference,
   PlantRecord,
 } from '../domain/types';
+import {
+  createAiAffirmationAdapter,
+  type AiAffirmationAdapter,
+  type DailyAffirmationResponse,
+} from '../services/ai/aiAffirmationAdapter';
 import { createWebSoundAdapter, type SoundAdapter } from '../services/audio/soundAdapter';
 import {
   createFirebaseAuthAdapter,
   type AuthAdapter,
   type AuthUserSnapshot,
 } from '../services/auth/authAdapter';
+import {
+  clearLocalEntitlementLedger,
+  createPurchaseAdapter,
+  type ExpansionProductInfo,
+  type PurchaseAdapter,
+} from '../services/billing/purchaseAdapter';
 import { createHapticsAdapter, type HapticsAdapter } from '../services/native/nativeHapticsAdapter';
 import {
   cancelNativeDailyReminder,
@@ -86,6 +97,8 @@ let soundAdapter: SoundAdapter = createWebSoundAdapter();
 let hapticsAdapter: HapticsAdapter = createHapticsAdapter();
 let authAdapter: AuthAdapter = createFirebaseAuthAdapter();
 let cloudSyncAdapter: CloudSyncAdapter = createFirebaseCloudSyncAdapter();
+let aiAdapter: AiAffirmationAdapter = createAiAffirmationAdapter();
+let purchaseAdapter: PurchaseAdapter = createPurchaseAdapter();
 
 /**
  * Allows Phase 03/04/06 tests and native shells
@@ -112,6 +125,14 @@ export function configureCloudAdapters(adapters: {
   if (adapters.auth) authAdapter = adapters.auth;
   if (adapters.sync) cloudSyncAdapter = adapters.sync;
   useAppStore.setState({ cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled });
+}
+
+export function configureCommerceAdapters(adapters: {
+  ai?: AiAffirmationAdapter;
+  purchase?: PurchaseAdapter;
+}): void {
+  if (adapters.ai) aiAdapter = adapters.ai;
+  if (adapters.purchase) purchaseAdapter = adapters.purchase;
 }
 
 export function resetMediaAdaptersToWeb(): void {
@@ -190,8 +211,13 @@ export interface AppStore {
   showToast: (message: string) => void;
 
   // Ritual flow
+  pendingCustomQuotes: string[] | null;
+  pendingQuoteSource: 'curated' | 'ai';
+  aiAffirmationNote: string | null;
+  aiSupportNote: string | null;
   beginRitual: (practiceOnly?: boolean) => void;
   selectIntention: (intention: IntentionKey) => void;
+  requestFreshAffirmations: (focusNote?: string) => Promise<DailyAffirmationResponse>;
   startRitualDraft: () => void;
   pauseRitual: () => void;
   countRepetition: () => void;
@@ -213,7 +239,9 @@ export interface AppStore {
   waterGarden: () => void;
   shiftLand: (delta: number) => void;
   shiftMonth: (delta: number) => void;
-  unlockSimulatedExpansion: () => void;
+  getExpansionProduct: () => ExpansionProductInfo;
+  unlockSimulatedExpansion: () => Promise<boolean>;
+  restoreExpansionPurchases: () => Promise<boolean>;
 
   // Profile, Reminders & Backup
   saveLocalProfile: (rawName: string) => boolean;
@@ -253,7 +281,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     const draft = data.draft;
     if (!draft || get().view !== 'ritual') return;
 
-    const expectedQuote = getRitualQuote(draft.intention, draft.n);
+    const expectedQuote = getRitualQuote(draft.intention, draft.n, draft.quotes);
     const started = speechAdapter.start({
       onResult: (payload) => {
         if (get().view !== 'ritual') return;
@@ -339,6 +367,10 @@ export const useAppStore = create<AppStore>((set, get) => {
     monthShift: 0,
     waterAnimation: false,
     pendingPractice: false,
+    pendingCustomQuotes: null,
+    pendingQuoteSource: 'curated',
+    aiAffirmationNote: null,
+    aiSupportNote: null,
     pageHidden: false,
     lastReminderDay: '',
     clockTick: 0,
@@ -592,6 +624,7 @@ export const useAppStore = create<AppStore>((set, get) => {
           await cloudSyncAdapter.deleteAccountData();
         }
         await clearOutbox();
+        clearLocalEntitlementLedger();
         const fresh = createFreshState();
         set({
           data: fresh,
@@ -709,12 +742,47 @@ export const useAppStore = create<AppStore>((set, get) => {
     selectIntention: (intention) => {
       const { data } = get();
       const nextData: AppStateV2 = { ...data, intention };
-      set({ data: nextData });
+      set({
+        data: nextData,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+        aiAffirmationNote: null,
+        aiSupportNote: null,
+      });
       persistState(nextData);
     },
 
+    requestFreshAffirmations: async (focusNote) => {
+      const { data } = get();
+      const todayKey = getTodayKey(data);
+      const res = await aiAdapter.requestDailyAffirmations({
+        intention: data.intention,
+        localDate: todayKey,
+        focusNote,
+      });
+
+      const noteByReason: Record<DailyAffirmationResponse['fallbackReason'], string> = {
+        none: `Fresh personalized phrasing ready (${res.remainingToday}/${res.dailyLimit} left today).`,
+        ai_disabled: 'Using curated affirmations (server AI generation is off until enabled).',
+        offline_or_local: 'Using curated affirmations (cloud AI is off in local/offline mode).',
+        quota_exceeded: 'Daily fresh phrasing limit reached — using our curated affirmations.',
+        unsafe_input: 'Using our calm curated affirmations for this ritual.',
+        crisis_redirect: 'Using our calm curated affirmations for this ritual.',
+        invalid_ai_output: 'Using curated affirmations for reliable quality.',
+        provider_error: 'Using curated affirmations right now.',
+      };
+
+      set({
+        pendingCustomQuotes: res.source === 'ai' ? res.quotes : null,
+        pendingQuoteSource: res.source,
+        aiAffirmationNote: noteByReason[res.fallbackReason],
+        aiSupportNote: res.supportNote ?? null,
+      });
+      return res;
+    },
+
     startRitualDraft: () => {
-      const { data, pendingPractice, navigate } = get();
+      const { data, pendingPractice, pendingCustomQuotes, pendingQuoteSource, navigate } = get();
       const todayKey = getTodayKey(data);
       lastAcceptedSpeechResultId = '';
       lastAcceptedSpeechAtMs = 0;
@@ -726,9 +794,20 @@ export const useAppStore = create<AppStore>((set, get) => {
           n: 0,
           intention: data.intention,
           practice: pendingPractice || isTodayComplete(data, todayKey),
+          ...(pendingCustomQuotes && pendingCustomQuotes.length === 5
+            ? { quotes: pendingCustomQuotes, quoteSource: pendingQuoteSource }
+            : {}),
         },
       };
-      set({ data: nextData, pendingPractice: false, repPulse: 0 });
+      set({
+        data: nextData,
+        pendingPractice: false,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+        aiAffirmationNote: null,
+        aiSupportNote: null,
+        repPulse: 0,
+      });
       persistState(nextData);
       navigate('ritual');
     },
@@ -840,7 +919,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       if (!data.draft) return;
-      const quote = getRitualQuote(data.draft.intention, data.draft.n);
+      const quote = getRitualQuote(data.draft.intention, data.draft.n, data.draft.quotes);
       const started = ttsAdapter.speak(quote, {
         onStart: () => {
           ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
@@ -1021,10 +1100,20 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     shiftMonth: (delta) => set((s) => ({ monthShift: s.monthShift + delta })),
 
-    unlockSimulatedExpansion: () => {
+    getExpansionProduct: () => purchaseAdapter.getExpansionProduct(),
+
+    unlockSimulatedExpansion: async () => {
       const { data, navigate, showToast } = get();
-      if (!isGardenFull(data)) return;
-      const nextCapacity = data.capacity + GARDEN_CAPACITY_PER_LAND;
+      if (!isGardenFull(data)) return false;
+      const res = await purchaseAdapter.purchaseExpansionTest();
+      if (!res.ok) {
+        showToast(res.message);
+        return false;
+      }
+      const nextCapacity = Math.max(
+        data.capacity + GARDEN_CAPACITY_PER_LAND,
+        res.authoritativeCapacity
+      );
       const nextLand = nextCapacity / GARDEN_CAPACITY_PER_LAND - 1;
       const nextData: AppStateV2 = {
         ...data,
@@ -1034,7 +1123,29 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({ data: nextData });
       persistState(nextData);
       navigate('garden');
-      showToast('New land unlocked. No money was charged.');
+      showToast(res.message);
+      return true;
+    },
+
+    restoreExpansionPurchases: async () => {
+      const { data, showToast } = get();
+      const res = await purchaseAdapter.restorePurchases();
+      if (!res.ok) {
+        showToast(res.message);
+        return false;
+      }
+      const nextCapacity = Math.max(data.capacity, res.authoritativeCapacity);
+      if (nextCapacity !== data.capacity) {
+        const nextData: AppStateV2 = {
+          ...data,
+          capacity: nextCapacity,
+          land: clampLandIndex(data.land, nextCapacity),
+        };
+        set({ data: nextData });
+        persistState(nextData);
+      }
+      showToast(res.message);
+      return true;
     },
 
     saveLocalProfile: (rawName) => {
@@ -1115,6 +1226,7 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     resetAllProgress: () => {
       clearTransientTimers();
+      clearLocalEntitlementLedger();
       const fresh = createFreshState();
       set({ data: fresh, modal: null, monthShift: 0, waterAnimation: false, repPulse: 0 });
       persistState(fresh);

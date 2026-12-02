@@ -36,6 +36,8 @@ const DraftSchema = z
     n: z.number().int().min(0).max(25),
     intention: IntentionSchema,
     practice: z.boolean().default(false),
+    quotes: z.array(z.string().min(1).max(140)).length(5).optional(),
+    quoteSource: z.enum(['curated', 'ai']).optional(),
   })
   .nullable();
 

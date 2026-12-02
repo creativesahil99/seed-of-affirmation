@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
 import { isGardenFull } from '../../domain/ritual';
@@ -9,9 +10,13 @@ const PREVIEW_FULL_PLANTS = Array.from({ length: 30 }, (_, i) => ({ species: i }
 export function ExpandScreen() {
   const data = useAppStore((s) => s.data);
   const navigate = useAppStore((s) => s.navigate);
+  const getExpansionProduct = useAppStore((s) => s.getExpansionProduct);
   const unlockSimulatedExpansion = useAppStore((s) => s.unlockSimulatedExpansion);
+  const restoreExpansionPurchases = useAppStore((s) => s.restoreExpansionPurchases);
 
+  const [busy, setBusy] = useState(false);
   const full = isGardenFull(data);
+  const product = getExpansionProduct();
 
   return (
     <>
@@ -31,17 +36,41 @@ export function ExpandScreen() {
             free, whether or not you expand.
           </p>
           <div className="mt">
-            <h1>$1.00</h1>
-            <p>One-time expansion · simulated preview (no payment collected)</p>
+            <h1>{product.displayPrice}</h1>
+            <p data-testid="billing-channel-note">
+              One-time expansion · {product.channelLabel}
+            </p>
           </div>
           <div className="mt stack">
             <Button
               variant="blue"
               fullWidth
-              disabled={!full}
-              onClick={unlockSimulatedExpansion}
+              disabled={!full || busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await unlockSimulatedExpansion();
+                } finally {
+                  setBusy(false);
+                }
+              }}
             >
-              {full ? 'Unlock 30 spaces · preview' : 'Available when your garden is full'}
+              {full ? 'Unlock 30 spaces · sandbox test' : 'Available when your garden is full'}
+            </Button>
+            <Button
+              variant="outline"
+              fullWidth
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await restoreExpansionPurchases();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Restore purchases
             </Button>
             <Button variant="text" fullWidth onClick={() => navigate('garden')}>
               Back to my garden

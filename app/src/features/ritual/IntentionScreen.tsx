@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { PageHeader } from '../../components/PageHeader';
@@ -7,8 +8,14 @@ import { PotIllustration } from './PotIllustration';
 
 export function IntentionScreen() {
   const intention = useAppStore((s) => s.data.intention);
+  const aiAffirmationNote = useAppStore((s) => s.aiAffirmationNote);
+  const aiSupportNote = useAppStore((s) => s.aiSupportNote);
   const selectIntention = useAppStore((s) => s.selectIntention);
+  const requestFreshAffirmations = useAppStore((s) => s.requestFreshAffirmations);
   const startRitualDraft = useAppStore((s) => s.startRitualDraft);
+
+  const [focusNote, setFocusNote] = useState('');
+  const [requestingAi, setRequestingAi] = useState(false);
 
   return (
     <>
@@ -40,6 +47,47 @@ export function IntentionScreen() {
             We’ll guide you through five short affirmations. Repeat each five times, aloud or
             silently.
           </p>
+          <details className="mt">
+            <summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>
+              Optional: refresh phrasing for today
+            </summary>
+            <div className="stack mt">
+              <label className="field" style={{ margin: 0 }}>
+                Gentle focus note (optional, max 120 chars)
+                <input
+                  maxLength={120}
+                  placeholder="e.g. starting a calm morning before work"
+                  value={focusNote}
+                  onChange={(e) => setFocusNote(e.target.value)}
+                />
+              </label>
+              <Button
+                variant="outline"
+                fullWidth
+                disabled={requestingAi}
+                onClick={async () => {
+                  setRequestingAi(true);
+                  try {
+                    await requestFreshAffirmations(focusNote);
+                  } finally {
+                    setRequestingAi(false);
+                  }
+                }}
+              >
+                {requestingAi ? 'Preparing words…' : 'Use fresh phrasing (curated fallback)'}
+              </Button>
+              {aiAffirmationNote ? (
+                <p className="small" data-testid="ai-affirmation-note" style={{ margin: 0 }}>
+                  {aiAffirmationNote}
+                </p>
+              ) : null}
+              {aiSupportNote ? (
+                <p className="small" role="note" style={{ margin: 0 }}>
+                  {aiSupportNote}
+                </p>
+              ) : null}
+            </div>
+          </details>
           <div className="mt">
             <Button variant="blue" fullWidth onClick={startRitualDraft}>
               Receive my seed <Icon name="arrow" />

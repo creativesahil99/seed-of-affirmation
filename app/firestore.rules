@@ -99,6 +99,12 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow write: if false;
       }
+
+      // Daily AI generation usage counters: strictly server-write-only for cost & quota control.
+      match /aiUsage/{localDate} {
+        allow read: if isOwner(uid) && isValidDateKey(localDate);
+        allow write: if false;
+      }
     }
   }
 }

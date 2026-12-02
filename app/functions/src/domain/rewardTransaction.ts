@@ -55,6 +55,10 @@ export interface CloudEntitlementDoc {
   provider: string;
   transactionId: string;
   grantedAtIso: string;
+  sku?: string;
+  amountCents?: number;
+  currency?: string;
+  mode?: 'sandbox' | 'live';
 }
 
 export interface CloudTransactionStore {
@@ -66,6 +70,8 @@ export interface CloudTransactionStore {
   listPlants(uid: string): Promise<CloudPlantDoc[]>;
   setPlant(uid: string, plant: CloudPlantDoc): Promise<void>;
   listEntitlements(uid: string): Promise<CloudEntitlementDoc[]>;
+  getEntitlement?(uid: string, entitlementId: string): Promise<CloudEntitlementDoc | null>;
+  setEntitlement?(uid: string, entitlement: CloudEntitlementDoc): Promise<void>;
   deleteAllUserData(uid: string): Promise<void>;
 }
 

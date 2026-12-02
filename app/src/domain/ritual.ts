@@ -14,8 +14,16 @@ export function getRepetitionInAffirmation(reps: number): number {
   return Math.max(0, reps) % REPS_PER_AFFIRMATION;
 }
 
-export function getRitualQuote(intention: IntentionKey, reps: number): string {
-  return AFFIRMATION_SETS[intention][getAffirmationIndex(reps)];
+export function getRitualQuote(
+  intention: IntentionKey,
+  reps: number,
+  customQuotes?: readonly string[]
+): string {
+  const index = getAffirmationIndex(reps);
+  if (customQuotes && customQuotes.length === AFFIRMATIONS_PER_RITUAL) {
+    return customQuotes[index];
+  }
+  return AFFIRMATION_SETS[intention][index];
 }
 
 export function getPotStageForReps(reps: number): number {

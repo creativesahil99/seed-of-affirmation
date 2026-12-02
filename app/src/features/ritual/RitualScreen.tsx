@@ -31,7 +31,7 @@ export function RitualScreen() {
   const n = draft.n;
   const affirmationIndex = getAffirmationIndex(n);
   const repInCurrent = getRepetitionInAffirmation(n);
-  const quote = getRitualQuote(draft.intention, n);
+  const quote = getRitualQuote(draft.intention, n, draft.quotes);
   const potStage = getPotStageForReps(n);
 
   return (

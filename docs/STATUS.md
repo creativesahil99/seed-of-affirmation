@@ -7,9 +7,38 @@
 - [x] Phase 04 Firebase backend, Auth, rules, Cloud Functions & offline sync completed in `app/` (`c006610`) — approved by user.
 - [x] Phase 05 PWA, offline shell, Web Push opt-in, privacy disclosures & Hosting preview runbook completed in `app/` (`539c1e4`) — approved by user.
 - [x] Phase 06 Android Capacitor 8 integration, native adapters & Android Studio/AAB guide completed in `app/` — approved by user (with subsequent UX/audio polish commits `a173ca9`, `4bb9649`, `c1dd56b`).
-- [x] Phase 07 iOS Capacitor 8 integration, `Info.plist` permissions, safe areas, Sign in with Apple & macOS/TestFlight guide completed in `app/` — pending user review & macOS/Xcode build/signing.
-- [ ] Phase 08 AI and billing
+- [x] Phase 07 iOS Capacitor 8 integration, `Info.plist` permissions, safe areas, Sign in with Apple & macOS/TestFlight guide completed in `app/` (`7dfa152`) — approved by user.
+- [x] Phase 08 AI safeguards, curated fallback, sandbox \$1 expansion ledger, restore purchases & merchant/store billing guide completed in `app/` — pending user review.
 - [ ] Phase 09 release
+
+## Phase 08 Evidence & Summary (2 Dec 2026)
+- **Strict Cost & Live-Charge Safety:** Both paid AI generation (`AI_AFFIRMATIONS_ENABLED`) and live billing (`LIVE_BILLING_ENABLED`) remain **disabled by default** — zero paid external API calls or live charges were enabled or executed.
+- **Implemented in `app/` & `docs/`:**
+  - **Server-Side Guarded AI Affirmation Generator (`app/functions/src/domain/aiAffirmations.ts` + `generateDailyAffirmations` in `app/functions/src/index.ts`):**
+    - Curated-first fallback guaranteed for all 5 intentions when AI is disabled, offline, quota-exhausted, unsafe, or invalid.
+    - Focus note sanitization (120-char max), pre-provider crisis interception with non-medical support note (`988` / `findahelpline.com`), prompt-injection & clinical-claim filtering, strict 5-line output validator (no medical claims or URLs; invalid outputs never burn quota), and per-user daily cap (`MAX_DAILY_AI_GENERATIONS = 2`) stored in server-write-only `users/{uid}/aiUsage/{localDate}`.
+  - **Durable \$1 Expansion Ledger & Idempotent Transactions (`app/functions/src/domain/billingEntitlements.ts` + `verifyExpansionPurchase` & `restoreEntitlements` in `app/functions/src/index.ts`):**
+    - Deterministic entitlement IDs (`${provider}__${transactionId}`) guarantee repeated receipts/webhooks never double-grant `+30` plant spaces.
+    - Rejects live payment providers (`stripe_web`, `google_play`, `apple_app_store`) unless `LIVE_BILLING_ENABLED === 'true'` with a verified receipt/token; supports test/sandbox channels (`test_sandbox_web`, `test_sandbox_play`, `test_sandbox_apple`).
+    - Server-authoritative `restoreEntitlements` recomputes garden capacity from active `garden_plot_30` ledger entries (ignoring revoked entries) for reinstalls and cross-device sign-ins.
+  - **Firestore Security Rules (`app/firestore.rules`):** Added server-write-only rules for `users/{uid}/aiUsage/{localDate}` (`allow write: if false`) alongside existing `users/{uid}/entitlements/{entitlementId}`. Updated `deleteAllUserData` to delete `aiUsage` on account deletion.
+  - **Client Adapters & Calm UI Wiring:**
+    - Added `app/src/services/ai/aiAffirmationAdapter.ts` and `app/src/services/billing/purchaseAdapter.ts` (including idempotent local sandbox ledger fallback when Firebase is unconfigured).
+    - Extended `RitualDraft` & Zod migration schema with optional `quotes` / `quoteSource`; wired collapsible optional "refresh phrasing for today" disclosure into `IntentionScreen.tsx`, channel-aware sandbox purchase + **Restore purchases** into `ExpandScreen.tsx`, and **Restore purchases** into `ProfileScreen.tsx`.
+  - **Store Rules & Merchant Country Eligibility Guide:** Authored `docs/AI_BILLING_GUIDE.md` covering Apple App Store Guideline 3.1.1 (StoreKit 2), Google Play Payments Policy (Play Billing Library 7+), Web Checkout / Merchant of Record country eligibility checks, and GCP/LLM cost controls.
+- **Tests & Checks Actually Performed:**
+  - `npm --prefix app/functions run build`: **Passed** (`tsc` 0 errors).
+  - `npm --prefix app run lint`: **Passed** (0 errors, 0 warnings).
+  - `npm --prefix app run typecheck`: **Passed** (0 errors).
+  - `npm --prefix app run test`: **Passed** — 13 test files, **52/52** tests passing (including 8 new tests in `tests/unit/ai-billing.test.ts` covering disabled AI fallback, crisis redirect, prompt-injection/clinical filter, invalid output rejection without quota burn, daily quota cap enforcement, live-billing block, idempotent sandbox transaction replay, entitlement restore ignoring revoked plots, client adapter idempotency, and `firestore.rules` lock).
+  - `npm --prefix app run build`: **Passed** (4.56s Vite + Workbox SW precaching 45 entries / 1563.43 KiB).
+  - `npx cap sync ios` & `npx cap sync android`: **Passed** (4 native plugins synced cleanly on both platforms).
+  - `npm --prefix app run test:e2e`: **Passed** — 2/2 Playwright Chromium suites passing (`6.3s` production preview + `7.9s` dev responsive suite; 14 screenshots saved in `docs/screenshots/phase-08/`, visually verified `desktop-expand.png` and `desktop-profile.png`).
+  - `reference/` verified untouched.
+- **Blockers / Decisions Needed Before Live Enablement (Truthfully Reported):**
+  - Live AI provider key & live payment processor/store IAP credentials are intentionally not enabled yet (require founder approval, merchant country/tax verification per `docs/AI_BILLING_GUIDE.md`, and Firebase Blaze / store accounts).
+  - Live Firebase Emulator Suite & native store sandbox receipts require JDK + `firebase-tools` and native Android/iOS device builds.
+- **Next Recommended Phase:** Review Phase 08 changes & `docs/AI_BILLING_GUIDE.md`, then approve **Phase 09 — Release & Final QA (`prompts/09_RELEASE.md`)**.
 
 ## Phase 07 Evidence & Summary (2 Dec 2026)
 - **Toolchain Check (Windows):** This workspace runs on Windows; macOS and Xcode are not available on this host. Native iOS `.ipa` compilation, code signing, iOS Simulator execution, and TestFlight archiving were **not** performed and require macOS + Xcode (or an approved macOS CI runner), documented explicitly in `docs/IOS_GUIDE.md`.
