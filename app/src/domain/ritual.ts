@@ -2,32 +2,59 @@ import { AFFIRMATION_SETS } from './affirmations';
 import { GARDEN_CAPACITY_PER_LAND } from './garden';
 import type { AppStateV2, IntentionKey, PlantRecord } from './types';
 
-export const TOTAL_REPETITIONS = 25;
+export const TOTAL_REPETITIONS = 5;
 export const REPS_PER_AFFIRMATION = 5;
-export const AFFIRMATIONS_PER_RITUAL = 5;
+export const AFFIRMATIONS_PER_RITUAL = 1;
 
-export function getAffirmationIndex(reps: number): number {
-  return Math.min(AFFIRMATIONS_PER_RITUAL - 1, Math.floor(Math.max(0, reps) / REPS_PER_AFFIRMATION));
+export function getAffirmationIndex(): number {
+  return 0;
 }
 
 export function getRepetitionInAffirmation(reps: number): number {
-  return Math.max(0, reps) % REPS_PER_AFFIRMATION;
+  return Math.min(TOTAL_REPETITIONS, Math.max(0, reps));
+}
+
+/**
+ * Picks today's curated affirmation for an intention deterministically from the date key
+ * (plus optional user rotation offset), so every day brings a fresh affirmation without repetition fatigue.
+ */
+export function pickDailyAffirmation(
+  intention: IntentionKey,
+  dateKey: string,
+  rotationOffset = 0
+): string {
+  const list = AFFIRMATION_SETS[intention];
+  const numericDay = Number(dateKey.replace(/-/g, '')) || 0;
+  const idx = (((numericDay + rotationOffset) % list.length) + list.length) % list.length;
+  return list[idx];
 }
 
 export function getRitualQuote(
   intention: IntentionKey,
   reps: number,
-  customQuotes?: readonly string[]
+  customQuoteOrList?: string | readonly string[]
 ): string {
-  const index = getAffirmationIndex(reps);
-  if (customQuotes && customQuotes.length === AFFIRMATIONS_PER_RITUAL) {
-    return customQuotes[index];
+  void reps;
+  if (typeof customQuoteOrList === 'string' && customQuoteOrList.trim()) {
+    return customQuoteOrList.trim();
   }
-  return AFFIRMATION_SETS[intention][index];
+  if (Array.isArray(customQuoteOrList) && customQuoteOrList.length > 0) {
+    return customQuoteOrList[0];
+  }
+  return AFFIRMATION_SETS[intention][0];
 }
 
+/**
+ * Maps each of the 5 daily repetitions 1-to-1 onto the 5 pot growth stages:
+ * 0: waiting with seed packet
+ * 1: seed planted in soil (pour & drop)
+ * 2: sprout emerges
+ * 3: leaves unfurl
+ * 4: flower bud forms
+ * 5: full blooming flower with gentle sway
+ */
 export function getPotStageForReps(reps: number): number {
-  return Math.min(5, Math.floor(Math.max(0, reps) / REPS_PER_AFFIRMATION));
+  return Math.min(5, Math.max(0, reps));
 }
 
 export function isTodayComplete(state: AppStateV2, todayKey: string): boolean {
@@ -90,6 +117,7 @@ export function completeRitualSession(
         plant: plantId,
         reps: TOTAL_REPETITIONS,
         timezone: state.timezone,
+        ...(draft.quote ? { quote: draft.quote } : {}),
       },
     };
   }
@@ -197,7 +225,7 @@ export function normalizeSpeechText(input: string): string[] {
 export function matchSpokenAffirmation(
   expectedQuote: string,
   transcripts: readonly string[],
-  threshold = 0.7
+  threshold = 0.62
 ): boolean {
   const expectedWords = normalizeSpeechText(expectedQuote);
   if (expectedWords.length === 0) return false;

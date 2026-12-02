@@ -8,13 +8,19 @@ import {
 } from '../../src/domain/affirmations';
 import { createFreshState } from '../../src/domain/migration';
 import { matchSpokenAffirmation } from '../../src/domain/ritual';
-import type { SoundCue } from '../../src/services/audio/soundAdapter';
+import {
+  BGM_OPTIONS,
+  GARDEN_BGM_URL,
+  resolveAffirmationBgmUrl,
+  type SoundCue,
+} from '../../src/services/audio/soundAdapter';
 import { getRendererModeForSlot } from '../../src/services/motion/riveBoundary';
-import type {
-  SpeechRecognitionAdapter,
-  SpeechRecognitionCallbacks,
-  TtsAdapter,
-  TtsCallbacks,
+import {
+  COACH_PROMPTS,
+  type SpeechRecognitionAdapter,
+  type SpeechRecognitionCallbacks,
+  type TtsAdapter,
+  type TtsCallbacks,
 } from '../../src/services/speech/speechAdapter';
 import {
   configureMediaAdapters,
@@ -123,7 +129,7 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     vi.useRealTimers();
   });
 
-  it('counts each valid spoken utterance once and deduplicates duplicate final events', () => {
+  it('counts matching interim/final utterances quickly and deduplicates rapid duplicate events', () => {
     const speech = createSimulatedSpeechAdapter(true);
     const tts = createSimulatedTtsAdapter(true);
     configureMediaAdapters({
@@ -139,29 +145,30 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     const store = useAppStore.getState();
     store.beginRitual(false);
     store.startRitualDraft();
+    const activeQuote = useAppStore.getState().data.draft!.quote!;
 
-    // Start listening and emit matching final result twice with the same resultId
     useAppStore.getState().toggleMic();
     expect(useAppStore.getState().listening).toBe(true);
     expect(useAppStore.getState().voiceState).toBe('listening');
 
-    // Interim result should never count
-    speech.emitResult(['I am worthy of love and kindness'], 'session-1:0', false);
+    // Early partial non-matching interim word does not count or error out
+    speech.emitResult(['I am'], 'session-1:0', false);
     expect(useAppStore.getState().data.draft?.n).toBe(0);
+    expect(useAppStore.getState().listening).toBe(true);
 
-    // Final result counts once
-    speech.emitResult(['I am worthy of love and kindness.'], 'session-1:1', true);
+    // Matching interim result counts immediately without waiting for slow silence finalization
+    speech.emitResult([activeQuote], 'session-1:1', false);
     expect(useAppStore.getState().data.draft?.n).toBe(1);
     expect(useAppStore.getState().repPulse).toBe(1);
 
     // Rapid duplicate event within cooldown is ignored
     useAppStore.getState().toggleMic();
-    speech.emitResult(['I am worthy of love and kindness.'], 'session-1:2', true);
+    speech.emitResult([activeQuote], 'session-1:2', true);
     expect(useAppStore.getState().data.draft?.n).toBe(1);
 
     // After cooldown passes, next spoken utterance counts cleanly
     vi.advanceTimersByTime(600);
-    speech.emitResult(['I am worthy of love and kindness.'], 'session-1:3', true);
+    speech.emitResult([activeQuote], 'session-1:3', true);
     expect(useAppStore.getState().data.draft?.n).toBe(2);
   });
 
@@ -172,6 +179,7 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
 
     useAppStore.getState().beginRitual(false);
     useAppStore.getState().startRitualDraft();
+    const activeQuote = useAppStore.getState().data.draft!.quote!;
 
     // Start TTS playback
     useAppStore.getState().hearAffirmation();
@@ -191,7 +199,7 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
 
     // Now speaking counts normally
     vi.advanceTimersByTime(500);
-    speech.emitResult(['I am worthy of love and kindness'], 'after-tts:1', true);
+    speech.emitResult([activeQuote], 'after-tts:1', true);
     expect(useAppStore.getState().data.draft?.n).toBe(1);
   });
 
@@ -259,7 +267,7 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     useAppStore.getState().beginRitual(false);
     useAppStore.getState().startRitualDraft();
     useAppStore.getState().countRepetition();
-    expect(playedCues.at(-1)).toEqual({ cue: 'repetition', enabled: false });
+    expect(playedCues.at(-1)).toEqual({ cue: 'seed-drop', enabled: false });
 
     useAppStore.getState().toggleSound();
     expect(useAppStore.getState().data.sound).toBe(true);
@@ -294,5 +302,83 @@ describe('Phase 03 simulated speech, anti-self-count, sound, and motion boundari
     }
     expect(checked).toBe(25);
     expect(getCuratedAffirmationAudioUrl('A future custom AI affirmation')).toBeNull();
+  });
+
+  it('bundles all 4 meditation coach MP3s and all 5 optimized ambient BGM MP3s, plus No BGM option', () => {
+    for (const spec of Object.values(COACH_PROMPTS)) {
+      const p = path.resolve(process.cwd(), 'public', spec.url.replace(/^\//, ''));
+      expect(fs.existsSync(p)).toBe(true);
+      expect(fs.statSync(p).size).toBeGreaterThan(5_000);
+    }
+
+    const bgmPaths = [
+      resolveAffirmationBgmUrl('white-noise', 'Self-love'),
+      resolveAffirmationBgmUrl('deep-affirm', 'Self-love'),
+      resolveAffirmationBgmUrl('meditation', 'Self-love'),
+      resolveAffirmationBgmUrl('birds-nature', 'Self-love'),
+      GARDEN_BGM_URL,
+    ];
+    for (const rel of bgmPaths) {
+      expect(rel).toBeTruthy();
+      const p = path.resolve(process.cwd(), 'public', rel!.replace(/^\//, ''));
+      expect(fs.existsSync(p)).toBe(true);
+      expect(fs.statSync(p).size).toBeGreaterThan(100_000);
+    }
+
+    expect(resolveAffirmationBgmUrl('none', 'Self-love')).toBeNull();
+    expect(BGM_OPTIONS.some((o) => o.id === 'none')).toBe(true);
+  });
+
+  it('runs hands-free guided eyes-closed coach (DND modal -> intro -> breath SFX -> repeat -> listen)', () => {
+    const speech = createSimulatedSpeechAdapter(true);
+    const tts = createSimulatedTtsAdapter(true);
+    configureMediaAdapters({
+      speech: speech.adapter,
+      tts: tts.adapter,
+      sound: {
+        play: (cue, enabled) => playedCues.push({ cue, enabled }),
+        setAmbience: () => {},
+        stopAmbience: () => {},
+      },
+    });
+
+    useAppStore.getState().beginRitual(false);
+    useAppStore.getState().startRitualDraft();
+    const activeQuote = useAppStore.getState().data.draft!.quote!;
+
+    // Request guided session -> opens DND prep modal first
+    useAppStore.getState().requestGuidedSession();
+    expect(useAppStore.getState().modal).toEqual({ type: 'dndPrep' });
+
+    // Confirm start -> enters intro, turns session audio on
+    useAppStore.getState().startGuidedSession();
+    expect(useAppStore.getState().guidedActive).toBe(true);
+    expect(useAppStore.getState().guidedPhase).toBe('intro');
+    expect(useAppStore.getState().data.sound).toBe(true);
+
+    // Finish intro -> breath phase + breath SFX
+    tts.finishSpeaking();
+    vi.advanceTimersByTime(600);
+    expect(useAppStore.getState().guidedPhase).toBe('breath');
+    expect(playedCues.some((c) => c.cue === 'breath' && c.enabled)).toBe(true);
+
+    // Finish breath -> repeat_intro -> coach speaks affirmation -> listen cue + mic opens
+    tts.finishSpeaking();
+    vi.advanceTimersByTime(950);
+    expect(useAppStore.getState().guidedPhase).toBe('repeat_intro');
+    tts.finishSpeaking();
+    vi.advanceTimersByTime(500);
+    expect(useAppStore.getState().guidedPhase).toBe('coach_speaking');
+
+    tts.finishSpeaking();
+    vi.advanceTimersByTime(700);
+    expect(useAppStore.getState().guidedPhase).toBe('user_listening');
+    expect(playedCues.some((c) => c.cue === 'listen-cue' && c.enabled)).toBe(true);
+    expect(speech.isActive()).toBe(true);
+
+    // Speaking counts rep 1 cleanly and triggers seed-drop!
+    speech.emitResult([activeQuote], 'guided-1', false);
+    expect(useAppStore.getState().data.draft?.n).toBe(1);
+    expect(playedCues.some((c) => c.cue === 'seed-drop' && c.enabled)).toBe(true);
   });
 });

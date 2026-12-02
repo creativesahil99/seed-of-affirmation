@@ -1,3 +1,5 @@
+import type { BgmTrackId, IntentionKey } from '../../domain/types';
+
 export type SoundCue =
   | 'repetition'
   | 'seed-drop'
@@ -5,7 +7,9 @@ export type SoundCue =
   | 'bloom'
   | 'planting'
   | 'water'
-  | 'celebrate';
+  | 'celebrate'
+  | 'breath'
+  | 'listen-cue';
 
 export interface GardenAmbienceOptions {
   active: boolean;
@@ -13,10 +17,59 @@ export interface GardenAmbienceOptions {
   plantCount: number;
 }
 
+export interface BgmPlaybackOptions {
+  active: boolean;
+  url: string | null;
+  /** Gently lowers volume while coach speaks or mic listens so ambient stays felt without competing */
+  ducked?: boolean;
+}
+
 export interface SoundAdapter {
-  play(cue: SoundCue, enabled: boolean): void;
+  play(cue: SoundCue, enabled: boolean, step?: number): void;
   setAmbience(options: GardenAmbienceOptions): void;
+  setBgm?(options: BgmPlaybackOptions): void;
   stopAmbience(): void;
+}
+
+export const GARDEN_BGM_URL = '/audio/bgm/bgm-garden-planting.mp3';
+
+export const BGM_OPTIONS: ReadonlyArray<{
+  id: BgmTrackId;
+  label: string;
+  description: string;
+}> = [
+  { id: 'auto', label: 'Auto (by intention)', description: 'Matches your chosen intention' },
+  { id: 'deep-affirm', label: 'Deep Affirm', description: 'Warm grounding resonance' },
+  { id: 'meditation', label: 'Meditation', description: 'Soft calm meditation pad' },
+  { id: 'birds-nature', label: 'Birds & Nature', description: 'Gentle outdoor birdsong' },
+  { id: 'white-noise', label: 'White Noise', description: 'Smooth focus backdrop' },
+  { id: 'none', label: 'No BGM (Voice only)', description: 'Just voice & chimes' },
+];
+
+const BGM_URLS: Record<Exclude<BgmTrackId, 'auto' | 'none'>, string> = {
+  'white-noise': '/audio/bgm/bgm-white-noise.mp3',
+  'deep-affirm': '/audio/bgm/bgm-deep-affirm.mp3',
+  meditation: '/audio/bgm/bgm-meditation.mp3',
+  'birds-nature': '/audio/bgm/bgm-birds-nature.mp3',
+};
+
+const INTENTION_DEFAULT_BGM: Record<IntentionKey, Exclude<BgmTrackId, 'auto' | 'none'>> = {
+  'Self-love': 'deep-affirm',
+  Confidence: 'white-noise',
+  Gratitude: 'birds-nature',
+  'Inner peace': 'meditation',
+  'Personal growth': 'birds-nature',
+};
+
+export function resolveAffirmationBgmUrl(
+  preference: BgmTrackId,
+  intention: IntentionKey
+): string | null {
+  if (preference === 'none') return null;
+  if (preference === 'auto') {
+    return BGM_URLS[INTENTION_DEFAULT_BGM[intention]];
+  }
+  return BGM_URLS[preference] ?? null;
 }
 
 function getAudioContextCtor(): (new () => AudioContext) | null {
@@ -28,12 +81,11 @@ function getAudioContextCtor(): (new () => AudioContext) | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
-function createNoiseBuffer(audioCtx: AudioContext, seconds = 2): AudioBuffer {
+function createNoiseBuffer(audioCtx: AudioContext, seconds = 4): AudioBuffer {
   const sampleRate = audioCtx.sampleRate;
   const length = Math.floor(sampleRate * seconds);
   const buffer = audioCtx.createBuffer(1, length, sampleRate);
   const output = buffer.getChannelData(0);
-  // Soft pink-ish filtered random noise for gentle wind & soil texture
   let b0 = 0;
   let b1 = 0;
   let b2 = 0;
@@ -42,27 +94,26 @@ function createNoiseBuffer(audioCtx: AudioContext, seconds = 2): AudioBuffer {
     b0 = 0.997 * b0 + white * 0.029;
     b1 = 0.985 * b1 + white * 0.032;
     b2 = 0.95 * b2 + white * 0.048;
-    output[i] = (b0 + b1 + b2 + white * 0.02) * 0.6;
+    output[i] = (b0 + b1 + b2 + white * 0.02) * 0.7;
   }
   return buffer;
 }
 
+const REP_SCALE_HZ = [523.25, 587.33, 659.25, 783.99, 1046.5]; // C5, D5, E5, G5, C6
+
 /**
- * Calm, muted-by-default Web Audio soundscape and tactile SFX synthesizer.
- * Zero external audio files; works identically on Web, PWA, Android WebView, and iOS WKWebView.
+ * Calm, mobile-audible Web Audio SFX + real looping Ambient BGM player with smooth auto-ducking.
+ * Works identically across Web, PWA (iPhone Safari / Android Chrome), and Capacitor WebViews.
  */
 export function createWebSoundAdapter(): SoundAdapter {
   let ctx: AudioContext | null = null;
   let noiseBuf: AudioBuffer | null = null;
 
-  // Continuous ambience graph handles
-  let ambienceRunning = false;
-  let ambienceNight = false;
-  let ambiencePlants = 0;
-  let windSource: AudioBufferSourceNode | null = null;
-  let windLfo: OscillatorNode | null = null;
-  let windMasterGain: GainNode | null = null;
-  let natureIntervalId: ReturnType<typeof setInterval> | null = null;
+  // Real looping BGM track state
+  let bgmAudio: HTMLAudioElement | null = null;
+  let bgmUrl: string | null = null;
+  let bgmTargetVol = 0;
+  let bgmRampTimer: ReturnType<typeof setInterval> | null = null;
 
   const ensureContext = (): AudioContext | null => {
     const Ctor = getAudioContextCtor();
@@ -72,7 +123,7 @@ export function createWebSoundAdapter(): SoundAdapter {
       void ctx.resume().catch(() => {});
     }
     if (!noiseBuf) {
-      noiseBuf = createNoiseBuffer(ctx, 3);
+      noiseBuf = createNoiseBuffer(ctx, 4.5);
     }
     return ctx;
   };
@@ -92,13 +143,13 @@ export function createWebSoundAdapter(): SoundAdapter {
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + duration + 0.03);
+    osc.stop(now + duration + 0.04);
   };
 
   const playSoilRustle = (audioCtx: AudioContext) => {
@@ -109,134 +160,203 @@ export function createWebSoundAdapter(): SoundAdapter {
 
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(620, now);
-    filter.frequency.exponentialRampToValueAtTime(280, now + 0.42);
-    filter.Q.setValueAtTime(1.1, now);
+    filter.frequency.setValueAtTime(740, now);
+    filter.frequency.exponentialRampToValueAtTime(320, now + 0.45);
+    filter.Q.setValueAtTime(1.0, now);
 
     const gain = audioCtx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.07);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
 
     src.connect(filter);
     filter.connect(gain);
     gain.connect(audioCtx.destination);
     src.start(now);
-    src.stop(now + 0.52);
+    src.stop(now + 0.55);
   };
 
-  const playGentleBirdChirp = (audioCtx: AudioContext) => {
+  const playDeepBreathSfx = (audioCtx: AudioContext) => {
+    if (!noiseBuf) return;
     const now = audioCtx.currentTime;
-    const base = 1850 + Math.random() * 650;
-    const osc = audioCtx.createOscillator();
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+
+    // Warm filtered air swell: gentle inhale (0 -> 1.8s), hold (1.8 -> 2.4s), soothing exhale (2.4 -> 4.2s)
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(1.4, now);
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.linearRampToValueAtTime(760, now + 1.8);
+    filter.frequency.linearRampToValueAtTime(600, now + 2.4);
+    filter.frequency.exponentialRampToValueAtTime(260, now + 4.2);
+
     const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(base, now);
-    osc.frequency.exponentialRampToValueAtTime(base * 1.24, now + 0.08);
-    osc.frequency.exponentialRampToValueAtTime(base * 0.94, now + 0.17);
-
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.012, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    gain.gain.linearRampToValueAtTime(0.22, now + 1.5);
+    gain.gain.linearRampToValueAtTime(0.06, now + 2.2);
+    gain.gain.linearRampToValueAtTime(0.2, now + 2.8);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.3);
 
-    osc.connect(gain);
+    src.connect(filter);
+    filter.connect(gain);
     gain.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + 0.22);
+    src.start(now);
+    src.stop(now + 4.4);
   };
 
-  const playGentleNightCricket = (audioCtx: AudioContext) => {
-    for (let i = 0; i < 3; i += 1) {
-      playTone(audioCtx, 3850 + (i % 2) * 80, i * 0.08, 0.055, 0.005, 'sine');
+  const stopBgmRamp = () => {
+    if (bgmRampTimer) {
+      clearInterval(bgmRampTimer);
+      bgmRampTimer = null;
     }
   };
 
-  const teardownAmbience = () => {
-    ambienceRunning = false;
-    if (natureIntervalId) {
-      clearInterval(natureIntervalId);
-      natureIntervalId = null;
-    }
-    const master = windMasterGain;
-    const src = windSource;
-    const lfo = windLfo;
-    windMasterGain = null;
-    windSource = null;
-    windLfo = null;
+  const rampBgmVolume = (target: number, pauseAtZero = false) => {
+    bgmTargetVol = Math.max(0, Math.min(1, target));
+    stopBgmRamp();
+    if (!bgmAudio) return;
 
-    if (master && ctx) {
-      try {
-        const now = ctx.currentTime;
-        master.gain.cancelScheduledValues(now);
-        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
-        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-      } catch {
-        // Ignore fade-out errors
+    bgmRampTimer = setInterval(() => {
+      if (!bgmAudio) {
+        stopBgmRamp();
+        return;
       }
+      const current = bgmAudio.volume;
+      const diff = bgmTargetVol - current;
+      if (Math.abs(diff) <= 0.015) {
+        bgmAudio.volume = bgmTargetVol;
+        stopBgmRamp();
+        if (pauseAtZero && bgmTargetVol === 0) {
+          try {
+            bgmAudio.pause();
+          } catch {
+            // Ignore pause errors
+          }
+        }
+        return;
+      }
+      bgmAudio.volume = Math.max(0, Math.min(1, current + diff * 0.25));
+    }, 35);
+  };
+
+  const applyBgm = ({ active, url, ducked = false }: BgmPlaybackOptions) => {
+    if (typeof Audio === 'undefined') return;
+    if (!active || !url) {
+      if (bgmAudio) {
+        rampBgmVolume(0, true);
+      }
+      return;
     }
-    setTimeout(() => {
-      try {
-        src?.stop();
-        lfo?.stop();
-      } catch {
-        // Ignore already-stopped nodes
+
+    // Subtle-yet-present ambient pocket: felt clearly at 0.26, softly tucked to 0.14 during speech/listening
+    const desiredVolume = ducked ? 0.14 : 0.26;
+
+    if (bgmAudio && bgmUrl === url) {
+      if (bgmAudio.paused) {
+        void bgmAudio.play().catch(() => {});
       }
-    }, 380);
+      rampBgmVolume(desiredVolume, false);
+      return;
+    }
+
+    // Switch to a different BGM track cleanly
+    if (bgmAudio) {
+      stopBgmRamp();
+      try {
+        bgmAudio.pause();
+        bgmAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      bgmAudio = null;
+    }
+
+    try {
+      const next = new Audio(url);
+      next.loop = true;
+      next.preload = 'auto';
+      next.volume = 0.01;
+      bgmAudio = next;
+      bgmUrl = url;
+      void next.play().catch(() => {});
+      rampBgmVolume(desiredVolume, false);
+    } catch {
+      bgmAudio = null;
+      bgmUrl = null;
+    }
   };
 
   return {
-    play(cue, enabled) {
+    play(cue, enabled, step) {
       if (!enabled) return;
       const audioCtx = ensureContext();
       if (!audioCtx) return;
       try {
         switch (cue) {
-          case 'repetition':
-            // Soft warm wooden kalimba pluck
-            playTone(audioCtx, 523.25, 0, 0.24, 0.045, 'triangle');
+          case 'repetition': {
+            // Warm, clearly audible ascending crystal chime (1 -> 5) + subtle harmonic shimmer
+            const idx = Math.max(0, Math.min(REP_SCALE_HZ.length - 1, (step ?? 1) - 1));
+            const baseHz = REP_SCALE_HZ[idx];
+            playTone(audioCtx, baseHz, 0, 0.45, 0.22, 'sine');
+            playTone(audioCtx, baseHz * 2, 0.03, 0.4, 0.08, 'triangle');
+            playTone(audioCtx, baseHz * 1.5, 0.08, 0.36, 0.06, 'sine');
+            break;
+          }
+          case 'listen-cue':
+            // Soft, clear two-note marimba/harp cue telling eyes-closed user "your turn to speak"
+            playTone(audioCtx, 440, 0, 0.14, 0.16, 'sine');
+            playTone(audioCtx, 554.37, 0.09, 0.2, 0.18, 'sine');
+            break;
+          case 'breath':
+            playDeepBreathSfx(audioCtx);
             break;
           case 'seed-drop':
-            // Gentle seed pour rustle + soft earthy plop into soil + warm sparkle
+            // Audible seed pour rustle + earthy drop + bright chime
             playSoilRustle(audioCtx);
-            playTone(audioCtx, 392.0, 0.28, 0.22, 0.04, 'triangle');
-            playTone(audioCtx, 523.25, 0.42, 0.32, 0.045, 'sine');
+            playTone(audioCtx, 392.0, 0.24, 0.28, 0.18, 'triangle');
+            playTone(audioCtx, 523.25, 0.36, 0.42, 0.22, 'sine');
+            playTone(audioCtx, 1046.5, 0.42, 0.38, 0.09, 'sine');
             break;
           case 'stage-up':
-            // Gentle ascending two-note bloom chime
-            playTone(audioCtx, 523.25, 0, 0.26, 0.045, 'sine');
-            playTone(audioCtx, 659.25, 0.1, 0.34, 0.05, 'sine');
+            // Clear ascending two-note growth chime + shimmer
+            playTone(audioCtx, 523.25, 0, 0.34, 0.2, 'sine');
+            playTone(audioCtx, 659.25, 0.1, 0.42, 0.22, 'sine');
+            playTone(audioCtx, 1318.5, 0.16, 0.38, 0.08, 'triangle');
             break;
           case 'bloom':
-            // Happy, calming ascending pentatonic harp bloom arpeggio when flower fully blooms
-            playTone(audioCtx, 523.25, 0, 0.48, 0.04, 'sine'); // C5
-            playTone(audioCtx, 587.33, 0.09, 0.5, 0.04, 'sine'); // D5
-            playTone(audioCtx, 659.25, 0.18, 0.55, 0.045, 'sine'); // E5
-            playTone(audioCtx, 783.99, 0.28, 0.65, 0.045, 'sine'); // G5
-            playTone(audioCtx, 880.0, 0.38, 0.72, 0.038, 'sine'); // A5
-            playTone(audioCtx, 1046.5, 0.49, 0.9, 0.035, 'triangle'); // C6 warm bell shimmer
+            // Lush, happy ascending pentatonic harp + sparkling bell shimmer when flower fully blooms
+            playTone(audioCtx, 523.25, 0, 0.58, 0.19, 'sine'); // C5
+            playTone(audioCtx, 587.33, 0.08, 0.6, 0.19, 'sine'); // D5
+            playTone(audioCtx, 659.25, 0.16, 0.65, 0.21, 'sine'); // E5
+            playTone(audioCtx, 783.99, 0.25, 0.72, 0.22, 'sine'); // G5
+            playTone(audioCtx, 880.0, 0.34, 0.8, 0.18, 'sine'); // A5
+            playTone(audioCtx, 1046.5, 0.44, 1.05, 0.2, 'triangle'); // C6 bell
+            playTone(audioCtx, 1567.98, 0.54, 0.9, 0.09, 'sine'); // G6 shimmer
             break;
           case 'planting':
-            // Soft earthy soil rustle + warm settle tap + 3 settling water droplets
+            // Earthy soil rustle + warm settle tap + rippling droplets
             playSoilRustle(audioCtx);
-            playTone(audioCtx, 196, 0.22, 0.2, 0.04, 'triangle');
-            playTone(audioCtx, 587.33, 1.65, 0.15, 0.028, 'sine');
-            playTone(audioCtx, 659.25, 1.78, 0.16, 0.03, 'sine');
-            playTone(audioCtx, 783.99, 1.9, 0.22, 0.032, 'sine');
+            playTone(audioCtx, 220, 0.2, 0.24, 0.16, 'triangle');
+            playTone(audioCtx, 587.33, 1.55, 0.2, 0.15, 'sine');
+            playTone(audioCtx, 659.25, 1.7, 0.22, 0.17, 'sine');
+            playTone(audioCtx, 783.99, 1.84, 0.28, 0.19, 'sine');
             break;
           case 'water':
-            // Delicate rippling water-drop arpeggio
-            playTone(audioCtx, 440, 0, 0.16, 0.035, 'sine');
-            playTone(audioCtx, 587.33, 0.07, 0.2, 0.04, 'sine');
-            playTone(audioCtx, 783.99, 0.15, 0.26, 0.038, 'sine');
-            playTone(audioCtx, 880, 0.23, 0.3, 0.03, 'sine');
+            // Crisp rippling water-drop arpeggio
+            playTone(audioCtx, 440, 0, 0.18, 0.17, 'sine');
+            playTone(audioCtx, 587.33, 0.07, 0.22, 0.19, 'sine');
+            playTone(audioCtx, 783.99, 0.15, 0.28, 0.19, 'sine');
+            playTone(audioCtx, 1046.5, 0.24, 0.36, 0.14, 'sine');
             break;
           case 'celebrate':
-            // Peaceful warm major-9th acoustic chord ("You planted something beautiful")
-            playTone(audioCtx, 392.0, 0, 0.65, 0.035, 'sine'); // G4
-            playTone(audioCtx, 523.25, 0.08, 0.68, 0.045, 'sine'); // C5
-            playTone(audioCtx, 659.25, 0.16, 0.72, 0.045, 'sine'); // E5
-            playTone(audioCtx, 783.99, 0.24, 0.8, 0.04, 'sine'); // G5
-            playTone(audioCtx, 1174.66, 0.34, 0.9, 0.026, 'sine'); // D6 shimmer
+            // Rich, joyful warm major-9th celebration chord + shimmer
+            playTone(audioCtx, 392.0, 0, 0.75, 0.17, 'sine'); // G4
+            playTone(audioCtx, 523.25, 0.08, 0.8, 0.21, 'sine'); // C5
+            playTone(audioCtx, 659.25, 0.16, 0.85, 0.21, 'sine'); // E5
+            playTone(audioCtx, 783.99, 0.24, 0.92, 0.2, 'sine'); // G5
+            playTone(audioCtx, 1174.66, 0.34, 1.05, 0.13, 'sine'); // D6 shimmer
+            playTone(audioCtx, 1567.98, 0.44, 0.95, 0.08, 'triangle'); // G6 sparkle
             break;
         }
       } catch {
@@ -244,70 +364,20 @@ export function createWebSoundAdapter(): SoundAdapter {
       }
     },
 
-    setAmbience({ active, night, plantCount }) {
-      ambienceNight = night;
-      ambiencePlants = plantCount;
+    setAmbience({ active }) {
+      applyBgm({
+        active,
+        url: active ? GARDEN_BGM_URL : null,
+        ducked: false,
+      });
+    },
 
-      if (!active) {
-        if (ambienceRunning) teardownAmbience();
-        return;
-      }
-
-      if (ambienceRunning) return;
-
-      const audioCtx = ensureContext();
-      if (!audioCtx || !noiseBuf) return;
-
-      try {
-        ambienceRunning = true;
-        const src = audioCtx.createBufferSource();
-        src.buffer = noiseBuf;
-        src.loop = true;
-
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(night ? 260 : 360, audioCtx.currentTime);
-        filter.Q.setValueAtTime(0.7, audioCtx.currentTime);
-
-        // Slow LFO modulates wind breeze gently
-        const lfo = audioCtx.createOscillator();
-        const lfoGain = audioCtx.createGain();
-        lfo.type = 'sine';
-        lfo.frequency.setValueAtTime(0.14, audioCtx.currentTime);
-        lfoGain.gain.setValueAtTime(110, audioCtx.currentTime);
-        lfo.connect(lfoGain);
-        lfoGain.connect(filter.frequency);
-
-        const master = audioCtx.createGain();
-        master.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-        master.gain.linearRampToValueAtTime(0.03, audioCtx.currentTime + 0.7);
-
-        src.connect(filter);
-        filter.connect(master);
-        master.connect(audioCtx.destination);
-
-        src.start();
-        lfo.start();
-        windSource = src;
-        windLfo = lfo;
-        windMasterGain = master;
-
-        // Subtle periodic birds (daylight) or calm evening crickets (night)
-        natureIntervalId = setInterval(() => {
-          if (!ambienceRunning || !ctx || ctx.state !== 'running') return;
-          if (ambienceNight) {
-            if (Math.random() < 0.55) playGentleNightCricket(ctx);
-          } else if (ambiencePlants >= 1 && Math.random() < (ambiencePlants >= 8 ? 0.65 : 0.35)) {
-            playGentleBirdChirp(ctx);
-          }
-        }, 4800);
-      } catch {
-        teardownAmbience();
-      }
+    setBgm(options) {
+      applyBgm(options);
     },
 
     stopAmbience() {
-      if (ambienceRunning) teardownAmbience();
+      applyBgm({ active: false, url: null, ducked: false });
     },
   };
 }

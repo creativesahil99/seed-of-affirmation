@@ -22,7 +22,7 @@ export function BloomScreen() {
           <PotIllustration stage={5} variant={data.plants.length} />
         </div>
         <section className="card">
-          <div className="eyebrow">25 / 25 repetitions complete</div>
+          <div className="eyebrow">5 / 5 repetitions complete</div>
           <h2 className="mt">Your flower is ready.</h2>
           <p className="mt">
             {practiceOnly

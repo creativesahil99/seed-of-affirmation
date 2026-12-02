@@ -3,6 +3,8 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { PageHeader } from '../../components/PageHeader';
 import { GARDEN_CAPACITY_PER_LAND, resolveEffectiveLighting } from '../../domain/garden';
+import type { BgmTrackId } from '../../domain/types';
+import { BGM_OPTIONS } from '../../services/audio/soundAdapter';
 import {
   detectBrowserReminderEnv,
   evaluateReminderCapability,
@@ -22,6 +24,7 @@ export function ProfileScreen() {
   const toggleMotion = useAppStore((s) => s.toggleMotion);
   const toggleSound = useAppStore((s) => s.toggleSound);
   const toggleLighting = useAppStore((s) => s.toggleLighting);
+  const setBgm = useAppStore((s) => s.setBgm);
   const navigate = useAppStore((s) => s.navigate);
   const exportCloudAccountJson = useAppStore((s) => s.exportCloudAccountJson);
   const importProgressJson = useAppStore((s) => s.importProgressJson);
@@ -191,10 +194,32 @@ export function ProfileScreen() {
                     : 'Nighttime'}
               </Button>
             </div>
+            <label className="field mt" style={{ marginBottom: 0 }}>
+              Affirmation background sound
+              <select
+                value={data.bgm}
+                onChange={(e) => setBgm(e.target.value as BgmTrackId)}
+                style={{
+                  width: '100%',
+                  border: '1px solid var(--line)',
+                  borderRadius: '11px',
+                  padding: '10px 12px',
+                  background: 'var(--white)',
+                  color: 'var(--ink)',
+                  fontSize: '14px',
+                }}
+              >
+                {BGM_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label} — {opt.description}
+                  </option>
+                ))}
+              </select>
+            </label>
           </section>
 
           <section className="card">
-            <h3>Garden land</h3>
+            <h3>Garden land &amp; upgrades</h3>
             <p className="mt">
               {data.capacity} available plant spaces across {gardenCount} garden
               {gardenCount === 1 ? '' : 's'}.
@@ -202,6 +227,15 @@ export function ProfileScreen() {
             <div className="mt stack">
               <Button variant="secondary" fullWidth onClick={() => navigate('expand')}>
                 View expansion · $1
+              </Button>
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => openModal({ type: 'customAffirmations' })}
+              >
+                {data.customAffirmationsUnlocked
+                  ? `My custom affirmations (${data.customAffirmations.length})`
+                  : 'Custom affirmations · $2'}
               </Button>
               <Button
                 variant="outline"

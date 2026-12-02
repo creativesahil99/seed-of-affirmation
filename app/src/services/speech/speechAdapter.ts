@@ -43,6 +43,28 @@ export interface SpeechRecognitionAdapter {
   stop(): void;
 }
 
+export type CoachPromptKey = 'intro' | 'breath' | 'repeat' | 'complete';
+
+export const COACH_PROMPTS: Record<CoachPromptKey, { url: string; fallbackText: string }> = {
+  intro: {
+    url: '/audio/coach/coach-intro.mp3',
+    fallbackText: 'Find a quiet, comfortable moment, and gently close your eyes.',
+  },
+  breath: {
+    url: '/audio/coach/coach-breath.mp3',
+    fallbackText: 'Take a slow, deep breath in. Hold gently, and let it all go.',
+  },
+  repeat: {
+    url: '/audio/coach/coach-repeat.mp3',
+    fallbackText: 'Now, repeat after me, five times.',
+  },
+  complete: {
+    url: '/audio/coach/coach-complete.mp3',
+    fallbackText:
+      'Beautiful. Open your eyes. Your flower has bloomed, ready to plant in your garden.',
+  },
+};
+
 export interface TtsCallbacks {
   onStart?: () => void;
   onEnd?: () => void;
@@ -54,6 +76,7 @@ export interface TtsAdapter {
   isSupported(): boolean;
   isSpeaking(): boolean;
   speak(text: string, callbacks?: TtsCallbacks): boolean;
+  speakCoachPrompt?(prompt: CoachPromptKey, callbacks?: TtsCallbacks): boolean;
   cancel(): void;
 }
 
@@ -235,9 +258,9 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
         let silenceAfterSpeechMs = 0;
         let speechStarted = false;
         const POLL_MS = 60;
-        const SPEECH_RMS_THRESHOLD = 0.025;
-        const MIN_SPEECH_MS = 480;
-        const END_SILENCE_MS = 650;
+        const SPEECH_RMS_THRESHOLD = 0.022;
+        const MIN_SPEECH_MS = 380;
+        const END_SILENCE_MS = 460;
 
         pollTimer = setInterval(() => {
           if (cancelled) return;
@@ -329,15 +352,15 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
 
         instance.lang = 'en-US';
         instance.continuous = false;
-        instance.interimResults = false;
+        instance.interimResults = true;
         instance.maxAlternatives = 3;
 
         instance.onresult = (event) => {
           if (active !== instance || deliveredFinal) return;
           const idx = event.resultIndex ?? 0;
-          const result = event.results[idx] ?? event.results[0];
+          const result = event.results[idx] ?? event.results[event.results.length - 1];
           if (!result) return;
-          const isFinal = result.isFinal !== false;
+          const isFinal = Boolean(result.isFinal);
           const transcripts: string[] = [];
           for (let i = 0; i < result.length; i += 1) {
             const item = result[i];
@@ -350,7 +373,7 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
           callbacks.onResult({
             transcripts,
             isFinal,
-            resultId: `${currentSession}:${idx}:${transcripts[0] ?? ''}`,
+            resultId: `${currentSession}:${idx}:${isFinal ? 'f' : 'i'}:${transcripts[0] ?? ''}`,
             mode: 'transcript',
           });
         };
@@ -453,7 +476,7 @@ export function createWebTtsAdapter(): TtsAdapter {
       activeUtterance = utterance;
       const preferred = pickWarmEnglishVoice();
       if (preferred) utterance.voice = preferred;
-      utterance.rate = 0.88;
+      utterance.rate = 0.85;
       utterance.pitch = 1.0;
       utterance.lang = preferred?.lang || 'en-US';
       speaking = true;
@@ -530,7 +553,6 @@ export function createWebTtsAdapter(): TtsAdapter {
           audio.onerror = () => {
             if (playToken !== token) return;
             activeAudio = null;
-            // Seamless fallback to smart neural browser TTS if clip is unavailable
             speakWithSynthesis(text, token, callbacks);
           };
 
@@ -550,6 +572,53 @@ export function createWebTtsAdapter(): TtsAdapter {
       }
 
       return speakWithSynthesis(text, token, callbacks);
+    },
+    speakCoachPrompt(prompt, callbacks) {
+      if (!this.isSupported()) return false;
+      const spec = COACH_PROMPTS[prompt];
+      this.cancel();
+      playToken += 1;
+      const token = playToken;
+
+      if (typeof Audio !== 'undefined') {
+        try {
+          const audio = new Audio(spec.url);
+          audio.preload = 'auto';
+          activeAudio = audio;
+          speaking = true;
+
+          audio.onplaying = () => {
+            if (playToken !== token) return;
+            speaking = true;
+            callbacks?.onStart?.();
+          };
+          audio.onended = () => {
+            if (playToken !== token) return;
+            activeAudio = null;
+            speaking = false;
+            callbacks?.onEnd?.();
+          };
+          audio.onerror = () => {
+            if (playToken !== token) return;
+            activeAudio = null;
+            speakWithSynthesis(spec.fallbackText, token, callbacks);
+          };
+
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (playToken !== token) return;
+              activeAudio = null;
+              speakWithSynthesis(spec.fallbackText, token, callbacks);
+            });
+          }
+          return true;
+        } catch {
+          activeAudio = null;
+        }
+      }
+
+      return speakWithSynthesis(spec.fallbackText, token, callbacks);
     },
     cancel() {
       playToken += 1;

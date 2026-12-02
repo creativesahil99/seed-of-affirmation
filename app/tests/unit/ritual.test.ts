@@ -2,40 +2,52 @@ import { describe, expect, it } from 'vitest';
 import { createFreshState } from '../../src/domain/migration';
 import {
   completeRitualSession,
-  getAffirmationIndex,
   getPotStageForReps,
   getRepetitionInAffirmation,
   matchSpokenAffirmation,
+  pickDailyAffirmation,
   requiresAccountForNextCollectible,
 } from '../../src/domain/ritual';
 import type { AppStateV2 } from '../../src/domain/types';
 
-describe('ritual domain rules', () => {
-  it('tracks 5x5 progress and growth stage transitions accurately', () => {
-    expect(getAffirmationIndex(0)).toBe(0);
+describe('ritual domain rules (1 affirmation × 5 repetitions)', () => {
+  it('maps each of the 5 daily repetitions 1-to-1 onto pot growth stages 1..5', () => {
     expect(getRepetitionInAffirmation(0)).toBe(0);
     expect(getPotStageForReps(0)).toBe(0);
 
-    expect(getAffirmationIndex(5)).toBe(1);
-    expect(getRepetitionInAffirmation(5)).toBe(0);
-    expect(getPotStageForReps(5)).toBe(1);
+    expect(getRepetitionInAffirmation(1)).toBe(1);
+    expect(getPotStageForReps(1)).toBe(1);
 
-    expect(getAffirmationIndex(24)).toBe(4);
-    expect(getRepetitionInAffirmation(24)).toBe(4);
-    expect(getPotStageForReps(25)).toBe(5);
+    expect(getRepetitionInAffirmation(3)).toBe(3);
+    expect(getPotStageForReps(3)).toBe(3);
+
+    expect(getRepetitionInAffirmation(5)).toBe(5);
+    expect(getPotStageForReps(5)).toBe(5);
+
+    const day1 = pickDailyAffirmation('Self-love', '2026-12-01', 0);
+    const day2 = pickDailyAffirmation('Self-love', '2026-12-02', 0);
+    expect(day1).not.toBe(day2);
   });
 
-  it('awards first plant to guest without registration and is idempotent per day', () => {
+  it('awards first plant to guest without registration after 5 reps and is idempotent per day', () => {
     const base = createFreshState('UTC');
     const ready: AppStateV2 = {
       ...base,
-      draft: { day: '2026-12-02', n: 25, intention: 'Self-love', practice: false },
+      draft: {
+        day: '2026-12-02',
+        n: 5,
+        intention: 'Self-love',
+        practice: false,
+        quote: 'I am worthy of love and kindness.',
+      },
     };
 
     const first = completeRitualSession(ready, '2026-12-02');
     expect(first.awardedPlant).not.toBeNull();
     expect(first.nextState.plants).toHaveLength(1);
     expect(first.nextState.sessions['2026-12-02']?.plant).toBe('p-2026-12-02');
+    expect(first.nextState.sessions['2026-12-02']?.reps).toBe(5);
+    expect(first.nextState.sessions['2026-12-02']?.quote).toBe('I am worthy of love and kindness.');
     expect(first.nextState.watered).toBe('2026-12-02');
     expect(first.nextState.draft).toBeNull();
 
@@ -43,7 +55,7 @@ describe('ritual domain rules', () => {
     const duplicateAttempt = completeRitualSession(
       {
         ...first.nextState,
-        draft: { day: '2026-12-02', n: 25, intention: 'Gratitude', practice: false },
+        draft: { day: '2026-12-02', n: 5, intention: 'Gratitude', practice: false },
       },
       '2026-12-02'
     );
@@ -56,7 +68,7 @@ describe('ritual domain rules', () => {
     const guestWithOne: AppStateV2 = {
       ...createFreshState('UTC'),
       plants: [{ id: 'p-2026-12-01', date: '2026-12-01', species: 0, intention: 'Self-love' }],
-      sessions: { '2026-12-01': { intention: 'Self-love', plant: 'p-2026-12-01', reps: 25 } },
+      sessions: { '2026-12-01': { intention: 'Self-love', plant: 'p-2026-12-01', reps: 5 } },
     };
     expect(requiresAccountForNextCollectible(guestWithOne)).toBe(true);
 
@@ -71,14 +83,14 @@ describe('ritual domain rules', () => {
         species: i,
         intention: 'Self-love',
       })),
-      draft: { day: '2026-12-02', n: 25, intention: 'Inner peace', practice: false },
+      draft: { day: '2026-12-02', n: 5, intention: 'Inner peace', practice: false },
     };
 
     const fullResult = completeRitualSession(fullGarden, '2026-12-02');
     expect(fullResult.awardedPlant).toBeNull();
     expect(fullResult.nextState.plants).toHaveLength(30);
     expect(fullResult.nextState.sessions['2026-12-02']?.plant).toBeNull();
-    expect(fullResult.nextState.sessions['2026-12-02']?.reps).toBe(25);
+    expect(fullResult.nextState.sessions['2026-12-02']?.reps).toBe(5);
   });
 
   it('matches spoken affirmations encouragingly including contractions', () => {

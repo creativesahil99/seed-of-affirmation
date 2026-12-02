@@ -8,7 +8,20 @@ import {
 
 export const EXPANSION_SKU = 'garden_plot_30_usd1';
 export const EXPANSION_PRICE_CENTS = 100;
+export const CUSTOM_AFFIRMATIONS_SKU = 'custom_affirmations_usd2';
+export const CUSTOM_AFFIRMATIONS_PRICE_CENTS = 200;
 export const EXPANSION_CURRENCY = 'USD';
+
+export const SKU_CATALOG: Record<
+  string,
+  { type: 'garden_plot_30' | 'custom_affirmations'; amountCents: number }
+> = {
+  [EXPANSION_SKU]: { type: 'garden_plot_30', amountCents: EXPANSION_PRICE_CENTS },
+  [CUSTOM_AFFIRMATIONS_SKU]: {
+    type: 'custom_affirmations',
+    amountCents: CUSTOM_AFFIRMATIONS_PRICE_CENTS,
+  },
+};
 
 export type SandboxBillingProvider =
   | 'test_sandbox_web'
@@ -62,10 +75,12 @@ export interface VerifyExpansionPurchaseResult {
   entitlement: CloudEntitlementDoc;
   authoritativeCapacity: number;
   totalActivePlots: number;
+  customAffirmationsUnlocked: boolean;
 }
 
 /**
- * Server-authoritative, idempotent $1 garden expansion verification & ledger grant.
+ * Server-authoritative, idempotent purchase verification & ledger grant
+ * ($1 garden expansion + $2 custom affirmations).
  * - Never trusts client capacity flags; always computes capacity from active ledger entries.
  * - Rejects live billing providers when `liveBillingEnabled` is false (no live charges without approval).
  * - Deduplicates repeated receipts/webhooks by deterministic `provider__transactionId`.
@@ -77,8 +92,9 @@ export async function executeVerifyExpansionPurchase(
   if (!store.getEntitlement || !store.setEntitlement) {
     throw new Error('STORE_MISCONFIGURED: Entitlement persistence methods are required.');
   }
-  if (input.sku !== EXPANSION_SKU) {
-    throw new Error(`INVALID_SKU: Expected ${EXPANSION_SKU}.`);
+  const catalogEntry = SKU_CATALOG[input.sku];
+  if (!catalogEntry) {
+    throw new Error(`INVALID_SKU: Expected ${EXPANSION_SKU} or ${CUSTOM_AFFIRMATIONS_SKU}.`);
   }
 
   const txId = input.transactionId.trim();
@@ -117,23 +133,27 @@ export async function executeVerifyExpansionPurchase(
     const totalActivePlots = allEntitlements.filter(
       (e) => e.type === 'garden_plot_30' && e.status === 'active'
     ).length;
+    const customAffirmationsUnlocked = allEntitlements.some(
+      (e) => e.type === 'custom_affirmations' && e.status === 'active'
+    );
     return {
       status: 'already_granted',
       entitlement: existingEntitlement,
       authoritativeCapacity,
       totalActivePlots,
+      customAffirmationsUnlocked,
     };
   }
 
   const entitlement: CloudEntitlementDoc = {
     id: entitlementId,
-    type: 'garden_plot_30',
+    type: catalogEntry.type,
     status: 'active',
     provider,
     transactionId: txId,
     grantedAtIso: now.toISOString(),
-    sku: EXPANSION_SKU,
-    amountCents: EXPANSION_PRICE_CENTS,
+    sku: input.sku,
+    amountCents: catalogEntry.amountCents,
     currency: EXPANSION_CURRENCY,
     mode: sandbox ? 'sandbox' : 'live',
   };
@@ -145,6 +165,9 @@ export async function executeVerifyExpansionPurchase(
   const totalActivePlots = nextEntitlements.filter(
     (e) => e.type === 'garden_plot_30' && e.status === 'active'
   ).length;
+  const customAffirmationsUnlocked = nextEntitlements.some(
+    (e) => e.type === 'custom_affirmations' && e.status === 'active'
+  );
 
   const nextProfile: CloudUserProfile = {
     schemaVersion: 2,
@@ -163,18 +186,20 @@ export async function executeVerifyExpansionPurchase(
     entitlement,
     authoritativeCapacity,
     totalActivePlots,
+    customAffirmationsUnlocked,
   };
 }
 
 export interface RestoreEntitlementsResult {
   authoritativeCapacity: number;
   totalActivePlots: number;
+  customAffirmationsUnlocked: boolean;
   activeEntitlements: CloudEntitlementDoc[];
 }
 
 /**
  * Server-authoritative entitlement restoration for reinstalls and multi-device sign-ins.
- * Recomputes garden capacity purely from durable active entitlements.
+ * Recomputes garden capacity and feature unlocks purely from durable active entitlements.
  */
 export async function executeRestoreEntitlements(
   store: CloudTransactionStore,
@@ -187,8 +212,10 @@ export async function executeRestoreEntitlements(
     store.getProfile(uid),
   ]);
 
-  const activeEntitlements = allEntitlements.filter(
-    (e) => e.type === 'garden_plot_30' && e.status === 'active'
+  const activeEntitlements = allEntitlements.filter((e) => e.status === 'active');
+  const activePlots = activeEntitlements.filter((e) => e.type === 'garden_plot_30');
+  const customAffirmationsUnlocked = activeEntitlements.some(
+    (e) => e.type === 'custom_affirmations'
   );
   const authoritativeCapacity = Math.max(
     BASE_GARDEN_CAPACITY,
@@ -206,7 +233,8 @@ export async function executeRestoreEntitlements(
 
   return {
     authoritativeCapacity,
-    totalActivePlots: activeEntitlements.length,
+    totalActivePlots: activePlots.length,
+    customAffirmationsUnlocked,
     activeEntitlements,
   };
 }

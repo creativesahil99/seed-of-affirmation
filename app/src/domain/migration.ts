@@ -21,6 +21,7 @@ const SessionSchema = z.object({
   plant: z.string().nullable(),
   reps: z.number().int().min(1).max(25),
   timezone: z.string().optional(),
+  quote: z.string().min(1).max(160).optional(),
 });
 
 const PlantSchema = z.object({
@@ -30,14 +31,21 @@ const PlantSchema = z.object({
   intention: IntentionSchema,
 });
 
+const CustomAffirmationSchema = z.object({
+  id: z.string().min(1).max(64),
+  text: z.string().trim().min(5).max(140),
+  createdAtIso: z.string().min(1),
+});
+
 const DraftSchema = z
   .object({
     day: DateKeySchema,
     n: z.number().int().min(0).max(25),
     intention: IntentionSchema,
     practice: z.boolean().default(false),
+    quote: z.string().min(1).max(160).optional(),
     quotes: z.array(z.string().min(1).max(140)).length(5).optional(),
-    quoteSource: z.enum(['curated', 'ai']).optional(),
+    quoteSource: z.enum(['curated', 'ai', 'custom']).optional(),
   })
   .nullable();
 
@@ -46,6 +54,10 @@ const ProfileSchema = z
     name: z.string().trim().min(1).max(40),
   })
   .nullable();
+
+const BgmSchema = z
+  .enum(['auto', 'white-noise', 'deep-affirm', 'meditation', 'birds-nature', 'none'])
+  .default('auto');
 
 const BaseStateFields = {
   started: z.boolean().default(false),
@@ -65,6 +77,10 @@ const BaseStateFields = {
   motion: z.boolean().default(true),
   sound: z.boolean().default(false),
   lighting: z.enum(['auto', 'morning', 'night']).default('auto'),
+  bgm: BgmSchema,
+  skipDndTip: z.boolean().default(false),
+  customAffirmationsUnlocked: z.boolean().default(false),
+  customAffirmations: z.array(CustomAffirmationSchema).max(50).default([]),
   land: z.number().int().min(0).default(0),
   draft: DraftSchema.default(null),
 };
@@ -97,6 +113,10 @@ export function createFreshState(timezone: string = getLocalTimezone()): AppStat
     motion: true,
     sound: false,
     lighting: 'auto',
+    bgm: 'auto',
+    skipDndTip: false,
+    customAffirmationsUnlocked: false,
+    customAffirmations: [],
     land: 0,
     draft: null,
     timezone,
@@ -155,8 +175,17 @@ export function parseAndMigrateState(
     motion: data.motion,
     sound: data.sound ?? false,
     lighting: data.lighting,
+    bgm: data.bgm ?? 'auto',
+    skipDndTip: data.skipDndTip ?? false,
+    customAffirmationsUnlocked: data.customAffirmationsUnlocked ?? false,
+    customAffirmations: data.customAffirmations ?? [],
     land: clampLandIndex(data.land, effectiveCapacity),
-    draft: data.draft,
+    draft: data.draft
+      ? {
+          ...data.draft,
+          n: Math.min(5, data.draft.n),
+        }
+      : null,
     timezone: data.v === 2 ? data.timezone : fallbackTz,
   };
 

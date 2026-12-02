@@ -256,16 +256,223 @@ function DayDetailModalContent({ dateKey }: { dateKey: string }) {
       </p>
       {session ? (
         <div className="stack mb">
-          {AFFIRMATION_SETS[session.intention].map((quote) => (
-            <p key={quote} style={{ margin: 0 }}>
-              “{quote}”
-            </p>
-          ))}
+          {session.quote ? (
+            <p style={{ margin: 0, fontWeight: 600 }}>“{session.quote}”</p>
+          ) : (
+            AFFIRMATION_SETS[session.intention].map((quote) => (
+              <p key={quote} style={{ margin: 0 }}>
+                “{quote}”
+              </p>
+            ))
+          )}
         </div>
       ) : null}
       <Button variant="secondary" fullWidth onClick={closeModal}>
         Close
       </Button>
+    </>
+  );
+}
+
+function DndPrepModalContent() {
+  const skipDndTip = useAppStore((s) => s.data.skipDndTip);
+  const setSkipDndTip = useAppStore((s) => s.setSkipDndTip);
+  const startGuidedSession = useAppStore((s) => s.startGuidedSession);
+  const closeModal = useAppStore((s) => s.closeModal);
+
+  return (
+    <>
+      <div className="eyebrow">A cozy 1-minute tip</div>
+      <h2 className="mt">Ready to tune out the world?</h2>
+      <p className="mt">
+        For the smoothest hands-free experience, <strong>pop in your headphones</strong> and flip
+        your phone to <strong>Do Not Disturb</strong> so pings and calls don’t interrupt your calm.
+      </p>
+      <p className="small">
+        The voice coach will gently invite you to close your eyes, take a deep breath, and repeat
+        after her five times. We’ll remind you to turn Do Not Disturb back off when your flower
+        blooms!
+      </p>
+      <label
+        className="small mt"
+        style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+      >
+        <input
+          type="checkbox"
+          checked={skipDndTip}
+          onChange={(e) => setSkipDndTip(e.target.checked)}
+        />
+        <span>Don’t show this tip next time</span>
+      </label>
+      <div className="stack mt">
+        <Button variant="blue" fullWidth onClick={startGuidedSession}>
+          I’m ready — start guided session
+        </Button>
+        <Button variant="text" fullWidth onClick={closeModal}>
+          I’ll read &amp; tap silently instead
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function CustomAffirmationsModalContent() {
+  const data = useAppStore((s) => s.data);
+  const speakingTts = useAppStore((s) => s.speakingTts);
+  const getCustomAffirmationsProduct = useAppStore((s) => s.getCustomAffirmationsProduct);
+  const unlockCustomAffirmations = useAppStore((s) => s.unlockCustomAffirmations);
+  const restoreExpansionPurchases = useAppStore((s) => s.restoreExpansionPurchases);
+  const addCustomAffirmation = useAppStore((s) => s.addCustomAffirmation);
+  const deleteCustomAffirmation = useAppStore((s) => s.deleteCustomAffirmation);
+  const previewVoiceText = useAppStore((s) => s.previewVoiceText);
+  const selectCustomAffirmationForToday = useAppStore((s) => s.selectCustomAffirmationForToday);
+  const closeModal = useAppStore((s) => s.closeModal);
+
+  const [draftText, setDraftText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const product = getCustomAffirmationsProduct();
+  const hasFirstPlant = data.plants.length > 0;
+
+  if (!data.customAffirmationsUnlocked) {
+    return (
+      <>
+        <div className="eyebrow">Your own words</div>
+        <h2 className="mt">Custom Affirmations</h2>
+        <p className="mt">
+          Write your own personal affirmations, hear the calm voice speak them aloud, save them to
+          your private library, and practice them anytime in your 5-repetition guided ritual.
+        </p>
+        <div className="mt">
+          <h1 style={{ margin: 0 }}>{product.displayPrice}</h1>
+          <p className="small">One-time unlock · {product.channelLabel}</p>
+        </div>
+        {!hasFirstPlant ? (
+          <p className="small mt">
+            Grow your first free plant first — Custom Affirmations unlocks right after your first
+            bloom!
+          </p>
+        ) : null}
+        <div className="stack mt">
+          <Button
+            variant="blue"
+            fullWidth
+            disabled={!hasFirstPlant || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await unlockCustomAffirmations();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {hasFirstPlant
+              ? 'Unlock Custom Affirmations · $2 sandbox'
+              : 'Available after your first plant'}
+          </Button>
+          <Button
+            variant="outline"
+            fullWidth
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await restoreExpansionPurchases();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Restore purchases
+          </Button>
+          <Button variant="text" fullWidth onClick={closeModal}>
+            Not now
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="eyebrow">Your personal library</div>
+      <h2 className="mt">Custom Affirmations</h2>
+      <p className="small mt">
+        Write an affirmation in your own words, preview how the calm voice speaks it, save it, or
+        use it for today’s 5-repetition ritual.
+      </p>
+      <label className="field">
+        Write your affirmation (5–140 characters)
+        <input
+          maxLength={140}
+          placeholder="e.g. I trust my calm voice and quiet focus today."
+          value={draftText}
+          onChange={(e) => setDraftText(e.target.value)}
+        />
+      </label>
+      <div className="actions">
+        <Button
+          variant="outline"
+          disabled={draftText.trim().length < 5}
+          onClick={() => previewVoiceText(draftText)}
+        >
+          <Icon name="sound" /> {speakingTts ? 'Playing…' : 'Preview voice'}
+        </Button>
+        <Button
+          variant="blue"
+          disabled={draftText.trim().length < 5}
+          onClick={() => {
+            if (addCustomAffirmation(draftText)) {
+              setDraftText('');
+            }
+          }}
+        >
+          Save affirmation
+        </Button>
+      </div>
+
+      <div className="stack mt" style={{ maxHeight: '220px', overflowY: 'auto' }}>
+        {data.customAffirmations.length === 0 ? (
+          <p className="small">No saved custom affirmations yet. Write your first one above.</p>
+        ) : (
+          data.customAffirmations.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: '12px',
+                padding: '10px 12px',
+                background: 'var(--cream)',
+              }}
+            >
+              <p style={{ margin: '0 0 8px', fontWeight: 600, color: 'var(--ink)' }}>
+                “{item.text}”
+              </p>
+              <div className="actions" style={{ marginTop: 0 }}>
+                <Button variant="outline" onClick={() => previewVoiceText(item.text)}>
+                  Listen
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => selectCustomAffirmationForToday(item.text)}
+                >
+                  Practice today
+                </Button>
+                <Button variant="text" onClick={() => deleteCustomAffirmation(item.id)}>
+                  Delete
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="mt">
+        <Button variant="secondary" fullWidth onClick={closeModal}>
+          Done
+        </Button>
+      </div>
     </>
   );
 }
@@ -290,15 +497,21 @@ export function AppModals() {
               ? 'Delete account permanently'
               : modal?.type === 'privacy'
                 ? 'Privacy and disclosures'
-                : modal?.type === 'confirmReset'
-                  ? 'Reset local data'
-                  : 'Dialog';
+                : modal?.type === 'dndPrep'
+                  ? 'Headphones and Do Not Disturb tip'
+                  : modal?.type === 'customAffirmations'
+                    ? 'Custom Affirmations'
+                    : modal?.type === 'confirmReset'
+                      ? 'Reset local data'
+                      : 'Dialog';
 
   return (
     <Modal isOpen={modal !== null} ariaLabel={ariaLabel} onClose={closeModal}>
       {modal?.type === 'account' ? <AccountModalContent /> : null}
       {modal?.type === 'reminder' ? <ReminderModalContent /> : null}
       {modal?.type === 'dayDetail' ? <DayDetailModalContent dateKey={modal.dateKey} /> : null}
+      {modal?.type === 'dndPrep' ? <DndPrepModalContent /> : null}
+      {modal?.type === 'customAffirmations' ? <CustomAffirmationsModalContent /> : null}
       {modal?.type === 'confirmFullDemo' && import.meta.env.DEV ? (
         <>
           <h2>Preview a full garden?</h2>

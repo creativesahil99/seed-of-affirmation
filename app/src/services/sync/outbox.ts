@@ -13,7 +13,7 @@ export type OutboxOperation =
         localDate: string;
         timezone: string;
         intention: IntentionKey;
-        reps: 25;
+        reps: 5 | 25;
         practiceOnly: boolean;
       };
     }

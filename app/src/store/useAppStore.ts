@@ -20,6 +20,7 @@ import {
   isGardenFull,
   isTodayComplete,
   matchSpokenAffirmation,
+  pickDailyAffirmation,
   requiresAccountForNextCollectible,
   TOTAL_REPETITIONS,
 } from '../domain/ritual';
@@ -27,6 +28,7 @@ import type {
   ActiveModal,
   AppStateV2,
   AppView,
+  BgmTrackId,
   IntentionKey,
   LightingPreference,
   PlantRecord,
@@ -36,7 +38,12 @@ import {
   type AiAffirmationAdapter,
   type DailyAffirmationResponse,
 } from '../services/ai/aiAffirmationAdapter';
-import { createWebSoundAdapter, type SoundAdapter } from '../services/audio/soundAdapter';
+import {
+  createWebSoundAdapter,
+  GARDEN_BGM_URL,
+  resolveAffirmationBgmUrl,
+  type SoundAdapter,
+} from '../services/audio/soundAdapter';
 import {
   createFirebaseAuthAdapter,
   type AuthAdapter,
@@ -147,6 +154,8 @@ let plantingTimerId: ReturnType<typeof setTimeout> | null = null;
 let waterTimerId: ReturnType<typeof setTimeout> | null = null;
 let toastTimerId: ReturnType<typeof setTimeout> | null = null;
 let micStartTimerId: ReturnType<typeof setTimeout> | null = null;
+let guidedTimerId: ReturnType<typeof setTimeout> | null = null;
+let guidedRunToken = 0;
 
 // Anti-self-count and utterance deduplication guards
 let ttsGuardUntilMs = 0;
@@ -168,7 +177,22 @@ function clearTransientTimers(): void {
     clearTimeout(micStartTimerId);
     micStartTimerId = null;
   }
+  if (guidedTimerId) {
+    clearTimeout(guidedTimerId);
+    guidedTimerId = null;
+  }
+  guidedRunToken += 1;
 }
+
+export type GuidedSessionPhase =
+  | 'idle'
+  | 'intro'
+  | 'breath'
+  | 'repeat_intro'
+  | 'coach_speaking'
+  | 'user_listening'
+  | 'confirming'
+  | 'complete';
 
 export interface AppStore {
   hydrated: boolean;
@@ -212,13 +236,30 @@ export interface AppStore {
 
   // Ritual flow
   pendingCustomQuotes: string[] | null;
-  pendingQuoteSource: 'curated' | 'ai';
+  pendingQuoteSource: 'curated' | 'ai' | 'custom';
+  quoteRotation: number;
+  selectedCustomQuote: string | null;
+  guidedActive: boolean;
+  guidedPhase: GuidedSessionPhase;
+  usedGuidedThisSession: boolean;
   aiAffirmationNote: string | null;
   aiSupportNote: string | null;
   beginRitual: (practiceOnly?: boolean) => void;
   selectIntention: (intention: IntentionKey) => void;
+  cycleDailyAffirmation: () => void;
   requestFreshAffirmations: (focusNote?: string) => Promise<DailyAffirmationResponse>;
   startRitualDraft: () => void;
+  requestGuidedSession: () => void;
+  startGuidedSession: () => void;
+  stopGuidedSession: () => void;
+  setBgm: (bgm: BgmTrackId) => void;
+  setSkipDndTip: (skip: boolean) => void;
+  getCustomAffirmationsProduct: () => ExpansionProductInfo;
+  unlockCustomAffirmations: () => Promise<boolean>;
+  addCustomAffirmation: (text: string) => boolean;
+  deleteCustomAffirmation: (id: string) => void;
+  previewVoiceText: (text: string) => void;
+  selectCustomAffirmationForToday: (text: string) => void;
   pauseRitual: () => void;
   countRepetition: () => void;
   toggleMic: () => void;
@@ -276,12 +317,73 @@ export const useAppStore = create<AppStore>((set, get) => {
     });
   };
 
+  const scheduleGuided = (token: number, delayMs: number, fn: () => void) => {
+    if (guidedTimerId) clearTimeout(guidedTimerId);
+    guidedTimerId = setTimeout(() => {
+      guidedTimerId = null;
+      if (guidedRunToken !== token || !get().guidedActive) return;
+      fn();
+    }, delayMs);
+  };
+
+  const runGuidedRound = (token: number) => {
+    const state = get();
+    const draft = state.data.draft;
+    if (guidedRunToken !== token || !state.guidedActive || state.view !== 'ritual' || !draft) {
+      return;
+    }
+    if (draft.n >= TOTAL_REPETITIONS) {
+      return;
+    }
+
+    const quote = getRitualQuote(draft.intention, draft.n, draft.quote ?? draft.quotes);
+    const repLabel = `${draft.n + 1} of ${TOTAL_REPETITIONS}`;
+    set({
+      guidedPhase: 'coach_speaking',
+      speakingTts: true,
+      voiceState: 'speaking_tts',
+      speechStatus: `Listen (${repLabel})…`,
+    });
+    ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+
+    const advanceToListening = () => {
+      if (guidedRunToken !== token || !get().guidedActive) return;
+      ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
+      set({
+        speakingTts: false,
+        voiceState: 'idle',
+        guidedPhase: 'user_listening',
+        speechStatus: `Your turn — repeat aloud (${repLabel})…`,
+      });
+      scheduleGuided(token, 360, () => {
+        soundAdapter.play('listen-cue', get().data.sound);
+        scheduleGuided(token, 260, () => {
+          startRecognitionNow();
+        });
+      });
+    };
+
+    const started = ttsAdapter.speak(quote, {
+      onStart: () => {
+        if (guidedRunToken !== token) return;
+        ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+      },
+      onEnd: advanceToListening,
+      onError: advanceToListening,
+    });
+
+    if (!started) {
+      advanceToListening();
+    }
+  };
+
   const startRecognitionNow = () => {
     const { data, countRepetition } = get();
     const draft = data.draft;
     if (!draft || get().view !== 'ritual') return;
 
-    const expectedQuote = getRitualQuote(draft.intention, draft.n, draft.quotes);
+    const expectedQuote = getRitualQuote(draft.intention, draft.n, draft.quote ?? draft.quotes);
+    const activeGuidedToken = guidedRunToken;
     const started = speechAdapter.start({
       onResult: (payload) => {
         if (get().view !== 'ritual') return;
@@ -289,9 +391,8 @@ export const useAppStore = create<AppStore>((set, get) => {
         if (get().speakingTts || ttsAdapter.isSpeaking() || Date.now() < ttsGuardUntilMs) {
           return;
         }
-        if (!payload.isFinal) return;
 
-        // Deduplicate rapid/duplicate final browser events for a single utterance
+        // Deduplicate rapid/duplicate browser events for a single utterance
         const now = Date.now();
         if (
           payload.resultId === lastAcceptedSpeechResultId ||
@@ -300,13 +401,36 @@ export const useAppStore = create<AppStore>((set, get) => {
           return;
         }
 
-        const accepted =
-          payload.mode === 'voice-activity' ||
+        // Fast real-time matching: accept interim transcript immediately when >=62% words match!
+        // Only reject or fall back when `isFinal` arrives without a match.
+        const isVadFinal = payload.mode === 'voice-activity' && payload.isFinal;
+        const transcriptMatched =
+          payload.mode !== 'voice-activity' &&
           matchSpokenAffirmation(expectedQuote, payload.transcripts);
-        if (accepted) {
+
+        if (isVadFinal || transcriptMatched) {
           lastAcceptedSpeechResultId = payload.resultId;
           lastAcceptedSpeechAtMs = now;
           countRepetition();
+          return;
+        }
+
+        if (!payload.isFinal) {
+          return;
+        }
+
+        if (get().guidedActive && guidedRunToken === activeGuidedToken) {
+          set({
+            listening: false,
+            voiceState: 'idle',
+            speechStatus: 'Take your time — say it once more, or tap Count repetition.',
+          });
+          scheduleGuided(activeGuidedToken, 1200, () => {
+            if (get().view === 'ritual' && get().guidedActive) {
+              soundAdapter.play('listen-cue', get().data.sound);
+              scheduleGuided(activeGuidedToken, 240, () => startRecognitionNow());
+            }
+          });
         } else {
           set({
             listening: false,
@@ -325,10 +449,33 @@ export const useAppStore = create<AppStore>((set, get) => {
             : code === 'aborted'
               ? 'idle'
               : 'error';
+        const isGuidedRetryable =
+          get().guidedActive &&
+          guidedRunToken === activeGuidedToken &&
+          code === 'no-speech';
+
+        if (isGuidedRetryable) {
+          set({
+            listening: false,
+            voiceState: 'idle',
+            speechStatus: 'Still with you — speak gently whenever you’re ready.',
+          });
+          scheduleGuided(activeGuidedToken, 1100, () => {
+            if (get().view === 'ritual' && get().guidedActive) {
+              soundAdapter.play('listen-cue', get().data.sound);
+              scheduleGuided(activeGuidedToken, 240, () => startRecognitionNow());
+            }
+          });
+          return;
+        }
+
         set({
           listening: false,
           voiceState: nextVoiceState,
           speechStatus: getFriendlySpeechErrorMessage(code),
+          ...(nextVoiceState === 'permission_denied' || code === 'unsupported'
+            ? { guidedActive: false, guidedPhase: 'idle' as const }
+            : {}),
         });
       },
       onEnd: () => {
@@ -336,7 +483,9 @@ export const useAppStore = create<AppStore>((set, get) => {
           set({
             listening: false,
             voiceState: 'idle',
-            speechStatus: 'Tap to speak the next repetition.',
+            speechStatus: get().guidedActive
+              ? 'Tap Count repetition or speak again.'
+              : 'Tap to speak the next repetition.',
           });
         }
       },
@@ -348,6 +497,8 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({
         listening: false,
         voiceState: 'error',
+        guidedActive: false,
+        guidedPhase: 'idle',
         speechStatus: 'Voice recognition could not start. Try manual mode.',
       });
     }
@@ -369,6 +520,11 @@ export const useAppStore = create<AppStore>((set, get) => {
     pendingPractice: false,
     pendingCustomQuotes: null,
     pendingQuoteSource: 'curated',
+    quoteRotation: 0,
+    selectedCustomQuote: null,
+    guidedActive: false,
+    guidedPhase: 'idle',
+    usedGuidedThisSession: false,
     aiAffirmationNote: null,
     aiSupportNote: null,
     pageHidden: false,
@@ -658,14 +814,20 @@ export const useAppStore = create<AppStore>((set, get) => {
     setPageHidden: (hidden) => {
       set({ pageHidden: hidden });
       if (hidden) {
+        get().stopGuidedSession();
         get().stopMic();
         get().stopTts();
       }
     },
 
     navigate: (targetView, options) => {
+      if (targetView !== 'bloom') {
+        get().stopGuidedSession();
+      }
       get().stopMic();
-      get().stopTts();
+      if (targetView !== 'bloom') {
+        get().stopTts();
+      }
       if (plantingTimerId) {
         clearTimeout(plantingTimerId);
         plantingTimerId = null;
@@ -746,9 +908,34 @@ export const useAppStore = create<AppStore>((set, get) => {
         data: nextData,
         pendingCustomQuotes: null,
         pendingQuoteSource: 'curated',
+        selectedCustomQuote: null,
+        quoteRotation: 0,
         aiAffirmationNote: null,
         aiSupportNote: null,
       });
+      persistState(nextData);
+    },
+
+    cycleDailyAffirmation: () => {
+      set((s) => ({
+        quoteRotation: s.quoteRotation + 1,
+        selectedCustomQuote: null,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+      }));
+    },
+
+    setBgm: (bgm: BgmTrackId) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, bgm };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    setSkipDndTip: (skip: boolean) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, skipDndTip: skip };
+      set({ data: nextData });
       persistState(nextData);
     },
 
@@ -775,6 +962,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({
         pendingCustomQuotes: res.source === 'ai' ? res.quotes : null,
         pendingQuoteSource: res.source,
+        selectedCustomQuote: null,
         aiAffirmationNote: noteByReason[res.fallbackReason],
         aiSupportNote: res.supportNote ?? null,
       });
@@ -782,11 +970,30 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     startRitualDraft: () => {
-      const { data, pendingPractice, pendingCustomQuotes, pendingQuoteSource, navigate } = get();
+      const {
+        data,
+        pendingPractice,
+        pendingCustomQuotes,
+        pendingQuoteSource,
+        quoteRotation,
+        selectedCustomQuote,
+        navigate,
+      } = get();
       const todayKey = getTodayKey(data);
       lastAcceptedSpeechResultId = '';
       lastAcceptedSpeechAtMs = 0;
       ttsGuardUntilMs = 0;
+
+      const chosenQuote =
+        selectedCustomQuote?.trim() ||
+        (pendingCustomQuotes && pendingCustomQuotes.length > 0
+          ? pendingCustomQuotes[0]
+          : pickDailyAffirmation(data.intention, todayKey, quoteRotation));
+
+      const chosenSource: 'curated' | 'ai' | 'custom' = selectedCustomQuote?.trim()
+        ? 'custom'
+        : pendingQuoteSource;
+
       const nextData: AppStateV2 = {
         ...data,
         draft: {
@@ -794,8 +1001,10 @@ export const useAppStore = create<AppStore>((set, get) => {
           n: 0,
           intention: data.intention,
           practice: pendingPractice || isTodayComplete(data, todayKey),
+          quote: chosenQuote,
+          quoteSource: chosenSource,
           ...(pendingCustomQuotes && pendingCustomQuotes.length === 5
-            ? { quotes: pendingCustomQuotes, quoteSource: pendingQuoteSource }
+            ? { quotes: pendingCustomQuotes }
             : {}),
         },
       };
@@ -804,6 +1013,10 @@ export const useAppStore = create<AppStore>((set, get) => {
         pendingPractice: false,
         pendingCustomQuotes: null,
         pendingQuoteSource: 'curated',
+        selectedCustomQuote: null,
+        guidedActive: false,
+        guidedPhase: 'idle',
+        usedGuidedThisSession: false,
         aiAffirmationNote: null,
         aiSupportNote: null,
         repPulse: 0,
@@ -812,12 +1025,132 @@ export const useAppStore = create<AppStore>((set, get) => {
       navigate('ritual');
     },
 
+    requestGuidedSession: () => {
+      const { data, startGuidedSession, openModal } = get();
+      if (data.skipDndTip) {
+        startGuidedSession();
+      } else {
+        openModal({ type: 'dndPrep' });
+      }
+    },
+
+    startGuidedSession: () => {
+      const { data, view, stopMic, stopTts } = get();
+      if (view !== 'ritual' || !data.draft) return;
+
+      stopMic();
+      stopTts();
+      if (guidedTimerId) {
+        clearTimeout(guidedTimerId);
+        guidedTimerId = null;
+      }
+      guidedRunToken += 1;
+      const token = guidedRunToken;
+
+      // Turn session audio on cleanly so coach voice, breath SFX, chimes, and subtle BGM are heard
+      const nextData: AppStateV2 = data.sound ? data : { ...data, sound: true };
+      if (!data.sound) {
+        persistState(nextData);
+      }
+
+      set({
+        data: nextData,
+        modal: null,
+        guidedActive: true,
+        guidedPhase: 'intro',
+        usedGuidedThisSession: true,
+        speakingTts: true,
+        voiceState: 'speaking_tts',
+        speechStatus: 'Find a quiet moment, and gently close your eyes…',
+      });
+      ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+
+      const playPromptOrSkip = (
+        prompt: 'intro' | 'breath' | 'repeat',
+        onDone: () => void
+      ) => {
+        if (guidedRunToken !== token || !get().guidedActive) return;
+        const cb = {
+          onStart: () => {
+            if (guidedRunToken !== token) return;
+            ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+          },
+          onEnd: () => {
+            if (guidedRunToken !== token || !get().guidedActive) return;
+            onDone();
+          },
+          onError: () => {
+            if (guidedRunToken !== token || !get().guidedActive) return;
+            onDone();
+          },
+        };
+        const ok = ttsAdapter.speakCoachPrompt
+          ? ttsAdapter.speakCoachPrompt(prompt, cb)
+          : ttsAdapter.speak(
+              prompt === 'intro'
+                ? 'Find a quiet, comfortable moment, and gently close your eyes.'
+                : prompt === 'breath'
+                  ? 'Take a slow, deep breath in. Hold gently, and let it all go.'
+                  : 'Now, repeat after me, five times.',
+              cb
+            );
+        if (!ok) {
+          scheduleGuided(token, 900, onDone);
+        }
+      };
+
+      // Step 1: Close eyes -> Step 2: Deep breath (+ breath SFX) -> Step 3: Repeat after me -> 5-round loop
+      playPromptOrSkip('intro', () => {
+        scheduleGuided(token, 550, () => {
+          set({
+            guidedPhase: 'breath',
+            speechStatus: 'Take a slow, deep breath in… and let it go.',
+          });
+          soundAdapter.play('breath', get().data.sound);
+          playPromptOrSkip('breath', () => {
+            scheduleGuided(token, 900, () => {
+              set({
+                guidedPhase: 'repeat_intro',
+                speechStatus: 'Repeat after me, five times…',
+              });
+              playPromptOrSkip('repeat', () => {
+                scheduleGuided(token, 450, () => {
+                  runGuidedRound(token);
+                });
+              });
+            });
+          });
+        });
+      });
+    },
+
+    stopGuidedSession: () => {
+      guidedRunToken += 1;
+      if (guidedTimerId) {
+        clearTimeout(guidedTimerId);
+        guidedTimerId = null;
+      }
+      if (get().guidedActive) {
+        speechAdapter.stop();
+        ttsAdapter.cancel();
+        set({
+          guidedActive: false,
+          guidedPhase: 'idle',
+          listening: false,
+          speakingTts: false,
+          voiceState: 'idle',
+          speechStatus: '',
+        });
+      }
+    },
+
     pauseRitual: () => {
+      get().stopGuidedSession();
       get().navigate('garden');
     },
 
     countRepetition: () => {
-      const { view, data, navigate, showToast, stopMic } = get();
+      const { view, data, guidedActive, navigate, showToast, stopMic } = get();
       const todayKey = getTodayKey(data);
       if (view !== 'ritual' || !data.draft || data.draft.day !== todayKey) return;
 
@@ -829,27 +1162,63 @@ export const useAppStore = create<AppStore>((set, get) => {
       };
       set((s) => ({
         data: nextData,
-        speechStatus: '',
+        speechStatus: guidedActive
+          ? nextCount < TOTAL_REPETITIONS
+            ? `${nextCount} of ${TOTAL_REPETITIONS} counted — beautiful.`
+            : 'All 5 complete — your flower has bloomed!'
+          : '',
         voiceState: 'idle',
+        guidedPhase: guidedActive
+          ? nextCount >= TOTAL_REPETITIONS
+            ? 'complete'
+            : 'confirming'
+          : 'idle',
         repPulse: s.repPulse + 1,
       }));
       persistState(nextData);
 
       if (nextCount === TOTAL_REPETITIONS) {
-        soundAdapter.play('bloom', nextData.sound);
+        soundAdapter.play('bloom', nextData.sound, 5);
         hapticsAdapter.trigger('celebrate', nextData.motion);
         navigate('bloom');
-      } else if (nextCount === 5) {
-        soundAdapter.play('seed-drop', nextData.sound);
+        if (guidedActive) {
+          const token = guidedRunToken;
+          set({ guidedActive: false, guidedPhase: 'complete' });
+          setTimeout(() => {
+            if (get().view !== 'bloom') return;
+            const cb = {
+              onStart: () => {
+                if (guidedRunToken !== token) return;
+                set({ speakingTts: true });
+              },
+              onEnd: () => set({ speakingTts: false }),
+              onError: () => set({ speakingTts: false }),
+            };
+            if (ttsAdapter.speakCoachPrompt) {
+              ttsAdapter.speakCoachPrompt('complete', cb);
+            } else {
+              ttsAdapter.speak(
+                'Beautiful. Open your eyes. Your flower has bloomed, ready to plant in your garden.',
+                cb
+              );
+            }
+          }, 550);
+        }
+      } else if (nextCount === 1) {
+        soundAdapter.play('seed-drop', nextData.sound, 1);
         hapticsAdapter.trigger('stage-up', nextData.motion);
         showToast('Your seed is planted in the soil.');
-      } else if (nextCount % 5 === 0) {
-        soundAdapter.play('stage-up', nextData.sound);
-        hapticsAdapter.trigger('stage-up', nextData.motion);
-        showToast('A little more growth. Beautiful.');
+        if (guidedActive) {
+          const token = guidedRunToken;
+          scheduleGuided(token, 950, () => runGuidedRound(token));
+        }
       } else {
-        soundAdapter.play('repetition', nextData.sound);
+        soundAdapter.play('repetition', nextData.sound, nextCount);
         hapticsAdapter.trigger('repetition', nextData.motion);
+        if (guidedActive) {
+          const token = guidedRunToken;
+          scheduleGuided(token, 850, () => runGuidedRound(token));
+        }
       }
     },
 
@@ -919,7 +1288,11 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       if (!data.draft) return;
-      const quote = getRitualQuote(data.draft.intention, data.draft.n, data.draft.quotes);
+      const quote = getRitualQuote(
+        data.draft.intention,
+        data.draft.n,
+        data.draft.quote ?? data.draft.quotes
+      );
       const started = ttsAdapter.speak(quote, {
         onStart: () => {
           ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
@@ -1006,7 +1379,7 @@ export const useAppStore = create<AppStore>((set, get) => {
             localDate: todayKey,
             timezone: nextState.timezone,
             intention: completedDraft.intention,
-            reps: 25,
+            reps: 5,
             practiceOnly: completedDraft.practice,
           },
         }).then(async () => {
@@ -1020,15 +1393,52 @@ export const useAppStore = create<AppStore>((set, get) => {
     bumpClockTick: () => set((s) => ({ clockTick: s.clockTick + 1 })),
 
     syncGardenAmbience: () => {
-      const { data, view, pageHidden } = get();
-      const shouldPlay =
-        data.sound && !pageHidden && (view === 'garden' || view === 'planting');
-      const effective = resolveEffectiveLighting(data.lighting);
-      soundAdapter.setAmbience({
-        active: shouldPlay,
-        night: effective === 'night',
-        plantCount: data.plants.length,
-      });
+      const { data, view, pageHidden, speakingTts, listening, guidedPhase } = get();
+      if (!data.sound || pageHidden) {
+        soundAdapter.stopAmbience();
+        return;
+      }
+
+      if (view === 'garden' || view === 'planting') {
+        if (soundAdapter.setBgm) {
+          soundAdapter.setBgm({
+            active: true,
+            url: GARDEN_BGM_URL,
+            ducked: false,
+          });
+        } else {
+          const effective = resolveEffectiveLighting(data.lighting);
+          soundAdapter.setAmbience({
+            active: true,
+            night: effective === 'night',
+            plantCount: data.plants.length,
+          });
+        }
+        return;
+      }
+
+      if (view === 'ritual' || view === 'bloom') {
+        const activeIntention = data.draft?.intention ?? data.intention;
+        const bgmUrl = resolveAffirmationBgmUrl(data.bgm, activeIntention);
+        const shouldDuck =
+          speakingTts ||
+          listening ||
+          guidedPhase === 'intro' ||
+          guidedPhase === 'breath' ||
+          guidedPhase === 'repeat_intro' ||
+          guidedPhase === 'coach_speaking' ||
+          guidedPhase === 'user_listening';
+        if (soundAdapter.setBgm) {
+          soundAdapter.setBgm({
+            active: Boolean(bgmUrl),
+            url: bgmUrl,
+            ducked: shouldDuck,
+          });
+        }
+        return;
+      }
+
+      soundAdapter.stopAmbience();
     },
 
     setLighting: (mode: LightingPreference) => {
@@ -1101,6 +1511,92 @@ export const useAppStore = create<AppStore>((set, get) => {
     shiftMonth: (delta) => set((s) => ({ monthShift: s.monthShift + delta })),
 
     getExpansionProduct: () => purchaseAdapter.getExpansionProduct(),
+    getCustomAffirmationsProduct: () => purchaseAdapter.getCustomAffirmationsProduct(),
+
+    unlockCustomAffirmations: async () => {
+      const { data, showToast } = get();
+      if (data.plants.length === 0) {
+        showToast('Grow your first plant first, then unlock Custom Affirmations anytime.');
+        return false;
+      }
+      const res = await purchaseAdapter.purchaseCustomAffirmationsTest();
+      if (!res.ok) {
+        showToast(res.message);
+        return false;
+      }
+      const nextData: AppStateV2 = {
+        ...data,
+        customAffirmationsUnlocked: true,
+      };
+      set({ data: nextData });
+      persistState(nextData);
+      showToast(res.message);
+      return true;
+    },
+
+    addCustomAffirmation: (rawText) => {
+      const { data, showToast } = get();
+      const cleaned = rawText.replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (cleaned.length < 5) {
+        showToast('Please write a short positive sentence (at least 5 characters).');
+        return false;
+      }
+      if (!data.customAffirmationsUnlocked) {
+        showToast('Unlock Custom Affirmations first to save your own words.');
+        return false;
+      }
+      const entry = {
+        id: `custom-${Date.now().toString(36)}`,
+        text: cleaned,
+        createdAtIso: new Date().toISOString(),
+      };
+      const nextData: AppStateV2 = {
+        ...data,
+        customAffirmations: [entry, ...data.customAffirmations].slice(0, 50),
+      };
+      set({ data: nextData });
+      persistState(nextData);
+      showToast('Custom affirmation saved to your library.');
+      return true;
+    },
+
+    deleteCustomAffirmation: (id) => {
+      const { data, showToast } = get();
+      const nextData: AppStateV2 = {
+        ...data,
+        customAffirmations: data.customAffirmations.filter((item) => item.id !== id),
+      };
+      set({ data: nextData });
+      persistState(nextData);
+      showToast('Removed from your saved affirmations.');
+    },
+
+    previewVoiceText: (rawText) => {
+      const text = rawText.trim();
+      if (!text) return;
+      get().stopMic();
+      ttsAdapter.cancel();
+      const started = ttsAdapter.speak(text, {
+        onStart: () => set({ speakingTts: true }),
+        onEnd: () => set({ speakingTts: false }),
+        onError: () => set({ speakingTts: false }),
+      });
+      if (!started) {
+        get().showToast('Voice preview is unavailable in this browser.');
+      }
+    },
+
+    selectCustomAffirmationForToday: (text) => {
+      const clean = text.trim();
+      if (!clean) return;
+      set({
+        selectedCustomQuote: clean,
+        pendingQuoteSource: 'custom',
+        modal: null,
+      });
+      get().navigate('intention');
+      get().showToast('Your custom affirmation is selected for today’s ritual.');
+    },
 
     unlockSimulatedExpansion: async () => {
       const { data, navigate, showToast } = get();
@@ -1119,6 +1615,8 @@ export const useAppStore = create<AppStore>((set, get) => {
         ...data,
         capacity: nextCapacity,
         land: nextLand,
+        customAffirmationsUnlocked:
+          data.customAffirmationsUnlocked || res.customAffirmationsUnlocked,
       };
       set({ data: nextData });
       persistState(nextData);
@@ -1135,11 +1633,17 @@ export const useAppStore = create<AppStore>((set, get) => {
         return false;
       }
       const nextCapacity = Math.max(data.capacity, res.authoritativeCapacity);
-      if (nextCapacity !== data.capacity) {
+      const nextCustomUnlocked =
+        data.customAffirmationsUnlocked || res.customAffirmationsUnlocked;
+      if (
+        nextCapacity !== data.capacity ||
+        nextCustomUnlocked !== data.customAffirmationsUnlocked
+      ) {
         const nextData: AppStateV2 = {
           ...data,
           capacity: nextCapacity,
           land: clampLandIndex(data.land, nextCapacity),
+          customAffirmationsUnlocked: nextCustomUnlocked,
         };
         set({ data: nextData });
         persistState(nextData);

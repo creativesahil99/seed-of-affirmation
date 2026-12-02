@@ -166,7 +166,7 @@ export function GardenScreen() {
             <p className="mt">
               {done
                 ? 'Enjoy your garden. Your next collectible seed will be ready tomorrow.'
-                : 'Five kind affirmations. Five repetitions each. One small moment of care.'}
+                : 'One kind affirmation, repeated five times. One calm minute of care.'}
             </p>
             <div className="mt">
               {done ? (

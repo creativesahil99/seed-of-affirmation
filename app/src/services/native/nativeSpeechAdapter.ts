@@ -1,11 +1,13 @@
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { getCuratedAffirmationAudioUrl } from '../../domain/affirmations';
-import type {
-  SpeechRecognitionAdapter,
-  SpeechRecognitionCallbacks,
-  TtsAdapter,
-  TtsCallbacks,
+import {
+  COACH_PROMPTS,
+  type CoachPromptKey,
+  type SpeechRecognitionAdapter,
+  type SpeechRecognitionCallbacks,
+  type TtsAdapter,
+  type TtsCallbacks,
 } from '../speech/speechAdapter';
 import { isNativePlatform } from './platform';
 
@@ -171,6 +173,47 @@ export function createNativeTtsAdapter(): TtsAdapter {
 
       callbacks?.onStart?.();
       speakNativeEngine(text, token, callbacks);
+      return true;
+    },
+    speakCoachPrompt(prompt: CoachPromptKey, callbacks?: TtsCallbacks) {
+      if (!isNativePlatform()) return false;
+      const spec = COACH_PROMPTS[prompt];
+      this.cancel();
+      activeToken += 1;
+      const token = activeToken;
+      speaking = true;
+
+      if (typeof Audio !== 'undefined') {
+        try {
+          const audio = new Audio(spec.url);
+          activeAudio = audio;
+          audio.onplaying = () => {
+            if (activeToken !== token) return;
+            callbacks?.onStart?.();
+          };
+          audio.onended = () => {
+            if (activeToken !== token) return;
+            activeAudio = null;
+            speaking = false;
+            callbacks?.onEnd?.();
+          };
+          audio.onerror = () => {
+            if (activeToken !== token) return;
+            activeAudio = null;
+            speakNativeEngine(spec.fallbackText, token, callbacks);
+          };
+          void audio.play().catch(() => {
+            if (activeToken !== token) return;
+            activeAudio = null;
+            speakNativeEngine(spec.fallbackText, token, callbacks);
+          });
+          return true;
+        } catch {
+          activeAudio = null;
+        }
+      }
+      callbacks?.onStart?.();
+      speakNativeEngine(spec.fallbackText, token, callbacks);
       return true;
     },
     cancel() {

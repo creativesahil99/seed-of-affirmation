@@ -43,30 +43,30 @@ describe('App UI integration journey', () => {
 
     await user.click(screen.getByRole('button', { name: 'Gratitude' }));
     await user.click(screen.getByRole('button', { name: /receive my seed/i }));
-    expect(screen.getByText(/affirmation 1 of 5/i)).toBeInTheDocument();
+    expect(screen.getByText(/0 \/ 5 repetitions/i)).toBeInTheDocument();
 
-    // Count 5 repetitions -> advances to Affirmation 2 of 5
+    // Count 2 repetitions -> seed dropped + sprout
     const countBtn = screen.getByRole('button', { name: /count repetition/i });
-    for (let i = 0; i < 5; i += 1) {
-      await user.click(countBtn);
-    }
-    expect(screen.getByText(/affirmation 2 of 5/i)).toBeInTheDocument();
+    await user.click(countBtn);
+    await user.click(countBtn);
+    expect(screen.getByText(/2 \/ 5 repetitions/i)).toBeInTheDocument();
 
     // Pause & save -> Garden shows Continue my ritual
     await user.click(screen.getByRole('button', { name: /pause & save/i }));
     expect(screen.getByRole('button', { name: /continue my ritual/i })).toBeInTheDocument();
 
-    // Resume and complete remaining 20 repetitions
+    // Resume and complete remaining 3 repetitions
     await user.click(screen.getByRole('button', { name: /continue my ritual/i }));
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       await user.click(screen.getByRole('button', { name: /count repetition/i }));
     }
 
-    // Bloom -> Plant -> Finish -> Celebrate -> Garden
+    // Bloom -> Plant -> Finish -> Celebrate (with DND-off reminder) -> Garden
     expect(screen.getByRole('heading', { name: /look what you’ve grown/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /plant in my garden/i }));
     await user.click(screen.getByRole('button', { name: /continue to my garden/i }));
     expect(screen.getByRole('heading', { name: /you did it!/i })).toBeInTheDocument();
+    expect(screen.getByTestId('dnd-off-reminder')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /continue to garden/i }));
     expect(screen.getByText('1 / 30 plants')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('App UI integration journey', () => {
     const plantHit = screen.getByRole('button', { name: /plant 1, grown on/i });
     await user.click(plantHit);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/gratitude · 25 repetitions completed/i)).toBeInTheDocument();
+    expect(screen.getByText(/gratitude · 5 repetitions completed/i)).toBeInTheDocument();
 
     // Escape closes the modal
     await user.keyboard('{Escape}');

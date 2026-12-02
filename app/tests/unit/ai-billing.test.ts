@@ -11,6 +11,7 @@ import {
   type AiUsageStore,
 } from '../../functions/src/domain/aiAffirmations';
 import {
+  CUSTOM_AFFIRMATIONS_SKU,
   executeRestoreEntitlements,
   executeVerifyExpansionPurchase,
   EXPANSION_SKU,
@@ -314,6 +315,46 @@ describe('Phase 08 $1 expansion ledger, idempotency, restore, and rules', () => 
     expect(restored.ok).toBe(true);
     expect(restored.authoritativeCapacity).toBe(60);
     expect(restored.totalActivePlots).toBe(1);
+    expect(restored.customAffirmationsUnlocked).toBe(false);
+
+    // $2 Custom Affirmations sandbox unlock + restore
+    const custom = await adapter.purchaseCustomAffirmationsTest('sandbox-custom-tx-001');
+    expect(custom.ok).toBe(true);
+    expect(custom.customAffirmationsUnlocked).toBe(true);
+    expect(adapter.getCustomAffirmationsProduct().displayPrice).toBe('$2.00');
+
+    const restored2 = await adapter.restorePurchases();
+    expect(restored2.customAffirmationsUnlocked).toBe(true);
+    expect(restored2.authoritativeCapacity).toBe(60);
+  });
+
+  it('verifies and restores $2 custom_affirmations_usd2 server entitlement idempotently', async () => {
+    const { store } = createMemoryBillingStore();
+    const first = await executeVerifyExpansionPurchase(store, {
+      uid: 'u2',
+      isAnonymous: false,
+      provider: 'test_sandbox_apple',
+      sku: CUSTOM_AFFIRMATIONS_SKU,
+      transactionId: 'apple-custom-001',
+      liveBillingEnabled: false,
+    });
+    expect(first.status).toBe('granted');
+    expect(first.customAffirmationsUnlocked).toBe(true);
+    expect(first.authoritativeCapacity).toBe(30);
+
+    const replay = await executeVerifyExpansionPurchase(store, {
+      uid: 'u2',
+      isAnonymous: false,
+      provider: 'test_sandbox_apple',
+      sku: CUSTOM_AFFIRMATIONS_SKU,
+      transactionId: 'apple-custom-001',
+      liveBillingEnabled: false,
+    });
+    expect(replay.status).toBe('already_granted');
+
+    const restored = await executeRestoreEntitlements(store, 'u2', false);
+    expect(restored.customAffirmationsUnlocked).toBe(true);
+    expect(restored.authoritativeCapacity).toBe(30);
   });
 
   it('locks both entitlements and aiUsage subcollections to server-write-only in firestore.rules', () => {

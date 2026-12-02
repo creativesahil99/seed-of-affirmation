@@ -7,6 +7,7 @@ import { PotIllustration } from './PotIllustration';
 
 export function CelebrateScreen() {
   const data = useAppStore((s) => s.data);
+  const usedGuidedThisSession = useAppStore((s) => s.usedGuidedThisSession);
   const navigate = useAppStore((s) => s.navigate);
   const openModal = useAppStore((s) => s.openModal);
 
@@ -32,7 +33,22 @@ export function CelebrateScreen() {
               : 'Your garden is cared for.'}
           </h2>
           <p className="mt">
-            25 kind repetitions. Take a moment to appreciate the effort you made.
+            5 kind repetitions. Take a moment to appreciate the calm care you gave yourself today.
+          </p>
+          <p
+            className="small mt"
+            role="note"
+            data-testid="dnd-off-reminder"
+            style={{
+              background: 'var(--green-soft)',
+              color: 'var(--ink)',
+              padding: '10px 12px',
+              borderRadius: '12px',
+            }}
+          >
+            {usedGuidedThisSession
+              ? 'All done! Don’t forget to switch Do Not Disturb back off on your phone if you turned it on.'
+              : 'Tip: If you turned on Do Not Disturb for your ritual, you can switch it back off now.'}
           </p>
           <div className="mt">
             <StatsRow />

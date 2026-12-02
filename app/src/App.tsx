@@ -22,6 +22,11 @@ export function App() {
   const motion = useAppStore((s) => s.data.motion);
   const sound = useAppStore((s) => s.data.sound);
   const lighting = useAppStore((s) => s.data.lighting);
+  const bgm = useAppStore((s) => s.data.bgm);
+  const intention = useAppStore((s) => s.data.draft?.intention ?? s.data.intention);
+  const speakingTts = useAppStore((s) => s.speakingTts);
+  const listening = useAppStore((s) => s.listening);
+  const guidedPhase = useAppStore((s) => s.guidedPhase);
   const plantCount = useAppStore((s) => s.data.plants.length);
   const clockTick = useAppStore((s) => s.clockTick);
   const pageHidden = useAppStore((s) => s.pageHidden);
@@ -54,7 +59,21 @@ export function App() {
   useEffect(() => {
     if (!hydrated) return;
     syncGardenAmbience();
-  }, [hydrated, view, sound, lighting, plantCount, clockTick, pageHidden, syncGardenAmbience]);
+  }, [
+    hydrated,
+    view,
+    sound,
+    lighting,
+    bgm,
+    intention,
+    speakingTts,
+    listening,
+    guidedPhase,
+    plantCount,
+    clockTick,
+    pageHidden,
+    syncGardenAmbience,
+  ]);
 
   useEffect(() => {
     const onPopState = () => syncFromPopState();

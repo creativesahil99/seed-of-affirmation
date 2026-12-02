@@ -40,10 +40,9 @@ test.describe('Production preview build (no dev controls)', () => {
     await page.getByRole('button', { name: /receive my seed/i }).click();
 
     const countBtn = page.getByRole('button', { name: /count repetition/i });
-    for (let i = 0; i < 6; i += 1) {
-      await countBtn.click();
-    }
-    await expect(page.getByText('Affirmation 2 of 5')).toBeVisible();
+    await countBtn.click();
+    await countBtn.click();
+    await expect(page.getByText('2 / 5 repetitions')).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-ritual.png') });
 
     // Pause & save, then reload to verify real IndexedDB/localStorage persistence
@@ -52,9 +51,9 @@ test.describe('Production preview build (no dev controls)', () => {
     await page.reload();
     await expect(page.getByRole('button', { name: /continue my ritual/i })).toBeVisible();
 
-    // Resume and complete remaining 19 repetitions
+    // Resume and complete remaining 3 repetitions
     await page.getByRole('button', { name: /continue my ritual/i }).click();
-    for (let i = 0; i < 19; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       await page.getByRole('button', { name: /count repetition/i }).click();
     }
 

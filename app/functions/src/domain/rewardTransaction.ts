@@ -31,7 +31,7 @@ export interface CloudSessionDoc {
   localDate: string;
   timezone: string;
   intention: CloudIntention;
-  reps: 25;
+  reps: 5 | 25;
   plant: string | null;
   mode: 'collectible' | 'practice';
   clientEventId: string;
@@ -50,7 +50,7 @@ export interface CloudPlantDoc {
 
 export interface CloudEntitlementDoc {
   id: string;
-  type: 'garden_plot_30';
+  type: 'garden_plot_30' | 'custom_affirmations';
   status: 'active' | 'revoked';
   provider: string;
   transactionId: string;
@@ -142,8 +142,8 @@ export async function executeCompleteDailyRitual(
   if (!isLocalDateWithinServerWindow(input.localDate, now)) {
     throw new Error('OUT_OF_WINDOW_DATE: Local date is outside the valid timezone window.');
   }
-  if (input.reps !== 25) {
-    throw new Error('INVALID_REPS: Daily ritual requires exactly 25 completed repetitions.');
+  if (input.reps !== 5 && input.reps !== 25) {
+    throw new Error('INVALID_REPS: Daily ritual requires 5 completed repetitions.');
   }
   if (!(VALID_INTENTIONS as readonly string[]).includes(input.intention)) {
     throw new Error('INVALID_INTENTION: Unsupported affirmation intention.');
@@ -199,7 +199,7 @@ export async function executeCompleteDailyRitual(
     localDate: input.localDate,
     timezone: input.timezone || 'UTC',
     intention: input.intention,
-    reps: 25,
+    reps: input.reps === 25 ? 25 : 5,
     plant: awardedPlant ? awardedPlant.id : null,
     mode: awardedPlant ? 'collectible' : 'practice',
     clientEventId: input.clientEventId,
@@ -274,7 +274,7 @@ export async function executeImportGuestProgress(
   let importedPlants = 0;
 
   const sortedIncoming = [...input.sessions]
-    .filter((s) => isValidLocalDateKey(s.localDate) && s.reps === 25)
+    .filter((s) => isValidLocalDateKey(s.localDate) && (s.reps === 5 || s.reps === 25))
     .sort((a, b) => a.localDate.localeCompare(b.localDate));
 
   for (const item of sortedIncoming) {
@@ -308,7 +308,7 @@ export async function executeImportGuestProgress(
       localDate: item.localDate,
       timezone: input.timezone || 'UTC',
       intention: item.intention,
-      reps: 25,
+      reps: item.reps === 25 ? 25 : 5,
       plant: awardedPlantId,
       mode: awardedPlantId ? 'collectible' : 'practice',
       clientEventId: `guest-import:${item.localDate}`,

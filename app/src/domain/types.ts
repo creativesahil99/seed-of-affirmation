@@ -8,6 +8,20 @@ export type IntentionKey =
 export type LightingMode = 'morning' | 'night';
 export type LightingPreference = 'auto' | LightingMode;
 
+export type BgmTrackId =
+  | 'auto'
+  | 'white-noise'
+  | 'deep-affirm'
+  | 'meditation'
+  | 'birds-nature'
+  | 'none';
+
+export interface CustomAffirmation {
+  id: string;
+  text: string;
+  createdAtIso: string;
+}
+
 export type AppView =
   | 'welcome'
   | 'intention'
@@ -29,6 +43,7 @@ export interface DailySession {
   plant: string | null;
   reps: number;
   timezone?: string;
+  quote?: string;
 }
 
 export interface PlantRecord {
@@ -40,11 +55,12 @@ export interface PlantRecord {
 
 export interface RitualDraft {
   day: string; // YYYY-MM-DD local date
-  n: number; // 0..25
+  n: number; // 0..5 (1 affirmation repeated 5 times)
   intention: IntentionKey;
   practice: boolean;
+  quote?: string;
   quotes?: string[];
-  quoteSource?: 'curated' | 'ai';
+  quoteSource?: 'curated' | 'ai' | 'custom';
 }
 
 export interface AppStateV2 {
@@ -61,6 +77,10 @@ export interface AppStateV2 {
   motion: boolean;
   sound: boolean;
   lighting: LightingPreference;
+  bgm: BgmTrackId;
+  skipDndTip: boolean;
+  customAffirmationsUnlocked: boolean;
+  customAffirmations: CustomAffirmation[];
   land: number;
   draft: RitualDraft | null;
   timezone: string;
@@ -74,4 +94,6 @@ export type ActiveModal =
   | { type: 'confirmReset' }
   | { type: 'confirmDeleteAccount' }
   | { type: 'privacy' }
+  | { type: 'dndPrep' }
+  | { type: 'customAffirmations' }
   | null;
