@@ -32,6 +32,11 @@ import type {
 } from '../domain/types';
 import { createWebSoundAdapter, type SoundAdapter } from '../services/audio/soundAdapter';
 import {
+  createFirebaseAuthAdapter,
+  type AuthAdapter,
+  type AuthUserSnapshot,
+} from '../services/auth/authAdapter';
+import {
   parseViewFromLocation,
   syncLocationToView,
 } from '../services/navigation/router';
@@ -47,13 +52,27 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../services/storage/persistence';
+import {
+  buildGuestImportPayload,
+  createFirebaseCloudSyncAdapter,
+  type CloudSyncAdapter,
+} from '../services/sync/cloudSyncAdapter';
+import {
+  clearOutbox,
+  enqueueOutboxOp,
+  listOutboxOps,
+  reconcileLocalAndCloudState,
+  removeOutboxOp,
+} from '../services/sync/outbox';
 
 let speechAdapter: SpeechRecognitionAdapter = createWebSpeechAdapter();
 let ttsAdapter: TtsAdapter = createWebTtsAdapter();
 let soundAdapter: SoundAdapter = createWebSoundAdapter();
+let authAdapter: AuthAdapter = createFirebaseAuthAdapter();
+let cloudSyncAdapter: CloudSyncAdapter = createFirebaseCloudSyncAdapter();
 
 /**
- * Allows Phase 03 tests and future Capacitor native shells (Phases 06-07)
+ * Allows Phase 03/04 tests and future Capacitor native shells (Phases 06-07)
  * to inject platform-specific or simulated adapters cleanly.
  */
 export function configureMediaAdapters(adapters: {
@@ -66,6 +85,15 @@ export function configureMediaAdapters(adapters: {
   if (adapters.speech) speechAdapter = adapters.speech;
   if (adapters.tts) ttsAdapter = adapters.tts;
   if (adapters.sound) soundAdapter = adapters.sound;
+}
+
+export function configureCloudAdapters(adapters: {
+  auth?: AuthAdapter;
+  sync?: CloudSyncAdapter;
+}): void {
+  if (adapters.auth) authAdapter = adapters.auth;
+  if (adapters.sync) cloudSyncAdapter = adapters.sync;
+  useAppStore.setState({ cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled });
 }
 
 export function resetMediaAdaptersToWeb(): void {
@@ -120,7 +148,21 @@ export interface AppStore {
   pageHidden: boolean;
   lastReminderDay: string;
 
+  // Cloud auth & offline sync state (Phase 04)
+  cloudConfigured: boolean;
+  authUser: AuthUserSnapshot | null;
+  syncState: 'local' | 'idle' | 'syncing' | 'offline' | 'error';
+  pendingSyncCount: number;
+
   hydrate: () => Promise<void>;
+  initCloudListeners: () => () => void;
+  flushSyncOutbox: () => Promise<void>;
+  linkEmailAccount: (displayName: string, email: string, password: string) => Promise<boolean>;
+  signInEmailAccount: (email: string, password: string) => Promise<boolean>;
+  linkOrSignInGoogle: () => Promise<boolean>;
+  signOutCloudAccount: () => Promise<void>;
+  deleteCloudAccount: () => Promise<boolean>;
+  exportCloudAccountJson: () => Promise<string>;
   setPageHidden: (hidden: boolean) => void;
   navigate: (view: AppView, options?: { replace?: boolean }) => void;
   syncFromPopState: () => void;
@@ -271,9 +313,16 @@ export const useAppStore = create<AppStore>((set, get) => {
     pendingPractice: false,
     pageHidden: false,
     lastReminderDay: '',
+    cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled,
+    authUser: null,
+    syncState: authAdapter.mode === 'firebase' ? 'idle' : 'local',
+    pendingSyncCount: 0,
 
     hydrate: async () => {
-      const result = await loadPersistedState(IS_DEV);
+      const [result, pendingOps] = await Promise.all([
+        loadPersistedState(IS_DEV),
+        listOutboxOps(),
+      ]);
       const urlView = parseViewFromLocation();
       const defaultView: AppView = result.state.started ? 'garden' : 'welcome';
       let initialView: AppView = urlView ?? defaultView;
@@ -291,6 +340,9 @@ export const useAppStore = create<AppStore>((set, get) => {
         hydrated: true,
         data: result.state,
         view: initialView,
+        pendingSyncCount: pendingOps.length,
+        cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled,
+        syncState: authAdapter.mode === 'firebase' ? 'idle' : 'local',
       });
 
       if (result.migratedFromLegacy) {
@@ -298,6 +350,218 @@ export const useAppStore = create<AppStore>((set, get) => {
       } else if (result.storageWarning) {
         get().showToast(result.storageWarning);
       }
+    },
+
+    initCloudListeners: () => {
+      if (authAdapter.mode !== 'firebase' && !cloudSyncAdapter.enabled) {
+        return () => {};
+      }
+      const unsubAuth = authAdapter.subscribe((user) => {
+        set({ authUser: user });
+        if (user) {
+          void get().flushSyncOutbox();
+        }
+      });
+      const onOnline = () => {
+        void get().flushSyncOutbox();
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('online', onOnline);
+      }
+      return () => {
+        unsubAuth();
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('online', onOnline);
+        }
+      };
+    },
+
+    flushSyncOutbox: async () => {
+      if (!cloudSyncAdapter.enabled) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const ops = await listOutboxOps();
+        set({ syncState: 'offline', pendingSyncCount: ops.length });
+        return;
+      }
+
+      let user = get().authUser;
+      if (!user) {
+        try {
+          user = await authAdapter.ensureGuestSession();
+          if (user) set({ authUser: user });
+        } catch {
+          set({ syncState: 'error' });
+          return;
+        }
+      }
+      if (!user) return;
+
+      set({ syncState: 'syncing' });
+      const ops = await listOutboxOps();
+      const failedDates = new Set<string>();
+
+      for (const op of ops) {
+        try {
+          await cloudSyncAdapter.executeOutboxOp(user.uid, op);
+          await removeOutboxOp(op.id);
+        } catch {
+          if (op.type === 'complete_ritual') {
+            failedDates.add(op.payload.localDate);
+          }
+          const remaining = await listOutboxOps();
+          set({
+            syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
+            pendingSyncCount: remaining.length,
+          });
+          return;
+        }
+      }
+
+      try {
+        const snapshot = await cloudSyncAdapter.fetchAccountSnapshot(user.uid);
+        const reconciled = reconcileLocalAndCloudState(get().data, snapshot, failedDates);
+        set({
+          data: reconciled,
+          syncState: 'idle',
+          pendingSyncCount: 0,
+        });
+        persistState(reconciled);
+      } catch {
+        const remaining = await listOutboxOps();
+        set({ syncState: 'error', pendingSyncCount: remaining.length });
+      }
+    },
+
+    linkEmailAccount: async (displayName, email, password) => {
+      const cleanName = displayName.trim().slice(0, 40);
+      if (!cleanName || !email.trim() || password.length < 6) {
+        get().showToast('Please enter your name, a valid email, and a 6+ character password.');
+        return false;
+      }
+      try {
+        const localSnapshot = get().data;
+        const result = await authAdapter.linkOrCreateEmailAccount(cleanName, email, password);
+        const nextData: AppStateV2 = {
+          ...localSnapshot,
+          profile: { name: result.user.displayName || cleanName },
+        };
+        set({ authUser: result.user, data: nextData, modal: { type: 'reminder' } });
+        persistState(nextData);
+
+        if (cloudSyncAdapter.enabled) {
+          await enqueueOutboxOp(buildGuestImportPayload(nextData));
+          await get().flushSyncOutbox();
+        }
+        get().navigate('garden');
+        get().showToast(
+          result.mergedFromCollision
+            ? 'Signed into your existing account and merged your local progress.'
+            : 'Your garden is now linked to your account.'
+        );
+        return true;
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not link account.');
+        return false;
+      }
+    },
+
+    signInEmailAccount: async (email, password) => {
+      if (!email.trim() || !password) {
+        get().showToast('Please enter your email and password.');
+        return false;
+      }
+      try {
+        const localSnapshot = get().data;
+        const user = await authAdapter.signInEmailAccount(email, password);
+        set({ authUser: user, modal: null });
+        if (cloudSyncAdapter.enabled) {
+          if (Object.keys(localSnapshot.sessions).length > 0) {
+            await enqueueOutboxOp(buildGuestImportPayload(localSnapshot));
+          }
+          await get().flushSyncOutbox();
+        }
+        get().navigate('garden');
+        get().showToast('Welcome back. Your garden is synced.');
+        return true;
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not sign in.');
+        return false;
+      }
+    },
+
+    linkOrSignInGoogle: async () => {
+      try {
+        const localSnapshot = get().data;
+        const result = await authAdapter.linkOrSignInGoogle();
+        const nextData: AppStateV2 = {
+          ...localSnapshot,
+          profile: result.user.displayName ? { name: result.user.displayName } : localSnapshot.profile,
+        };
+        set({ authUser: result.user, data: nextData, modal: null });
+        persistState(nextData);
+        if (cloudSyncAdapter.enabled) {
+          if (Object.keys(nextData.sessions).length > 0) {
+            await enqueueOutboxOp(buildGuestImportPayload(nextData));
+          }
+          await get().flushSyncOutbox();
+        }
+        get().navigate('garden');
+        get().showToast(
+          result.mergedFromCollision
+            ? 'Signed in with Google and preserved your guest progress.'
+            : 'Connected with Google.'
+        );
+        return true;
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Google sign-in was cancelled.');
+        return false;
+      }
+    },
+
+    signOutCloudAccount: async () => {
+      try {
+        await authAdapter.signOut();
+        set({ authUser: null, syncState: cloudSyncAdapter.enabled ? 'idle' : 'local' });
+        get().showToast('Signed out.');
+      } catch {
+        get().showToast('Could not sign out right now.');
+      }
+    },
+
+    deleteCloudAccount: async () => {
+      try {
+        if (cloudSyncAdapter.enabled && get().authUser) {
+          await cloudSyncAdapter.deleteAccountData();
+        }
+        await clearOutbox();
+        const fresh = createFreshState();
+        set({
+          data: fresh,
+          authUser: null,
+          modal: null,
+          pendingSyncCount: 0,
+          syncState: cloudSyncAdapter.enabled ? 'idle' : 'local',
+        });
+        persistState(fresh);
+        get().navigate('welcome');
+        get().showToast('Your account and garden data have been deleted.');
+        return true;
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not delete account.');
+        return false;
+      }
+    },
+
+    exportCloudAccountJson: async () => {
+      if (cloudSyncAdapter.enabled && get().authUser) {
+        try {
+          const data = await cloudSyncAdapter.exportAccountData();
+          return JSON.stringify(data, null, 2);
+        } catch {
+          // Fall back to local export if offline
+        }
+      }
+      return serializeStateExport(get().data);
     },
 
     setPageHidden: (hidden) => {
@@ -580,10 +844,30 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       const { nextState } = completeRitualSession(data, todayKey);
+      const completedDraft = data.draft;
       set({ data: nextState });
       persistState(nextState);
       soundAdapter.play('celebrate', nextState.sound);
       navigate('celebrate');
+
+      if (cloudSyncAdapter.enabled && completedDraft) {
+        void enqueueOutboxOp({
+          id: `ritual:${todayKey}`,
+          type: 'complete_ritual',
+          createdAtIso: new Date().toISOString(),
+          payload: {
+            localDate: todayKey,
+            timezone: nextState.timezone,
+            intention: completedDraft.intention,
+            reps: 25,
+            practiceOnly: completedDraft.practice,
+          },
+        }).then(async () => {
+          const ops = await listOutboxOps();
+          set({ pendingSyncCount: ops.length });
+          void get().flushSyncOutbox();
+        });
+      }
     },
 
     setLighting: (mode: LightingMode) => {

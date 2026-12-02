@@ -7,6 +7,10 @@ import { useAppStore } from '../../store/useAppStore';
 
 export function ProfileScreen() {
   const data = useAppStore((s) => s.data);
+  const cloudConfigured = useAppStore((s) => s.cloudConfigured);
+  const authUser = useAppStore((s) => s.authUser);
+  const syncState = useAppStore((s) => s.syncState);
+  const pendingSyncCount = useAppStore((s) => s.pendingSyncCount);
   const openModal = useAppStore((s) => s.openModal);
   const saveReminder = useAppStore((s) => s.saveReminder);
   const removeReminder = useAppStore((s) => s.removeReminder);
@@ -14,16 +18,31 @@ export function ProfileScreen() {
   const toggleSound = useAppStore((s) => s.toggleSound);
   const toggleLighting = useAppStore((s) => s.toggleLighting);
   const navigate = useAppStore((s) => s.navigate);
-  const exportProgressJson = useAppStore((s) => s.exportProgressJson);
+  const exportCloudAccountJson = useAppStore((s) => s.exportCloudAccountJson);
   const importProgressJson = useAppStore((s) => s.importProgressJson);
+  const flushSyncOutbox = useAppStore((s) => s.flushSyncOutbox);
+  const signOutCloudAccount = useAppStore((s) => s.signOutCloudAccount);
 
   const [reminderInput, setReminderInput] = useState(data.reminder || '07:00');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const gardenCount = data.capacity / GARDEN_CAPACITY_PER_LAND;
+  const isLinkedCloudAccount = Boolean(authUser && !authUser.isAnonymous);
 
-  const handleExport = () => {
-    const json = exportProgressJson();
+  const syncBadgeLabel = !cloudConfigured
+    ? 'Local mode · cloud project not configured yet'
+    : syncState === 'syncing'
+      ? 'Syncing with cloud…'
+      : syncState === 'offline'
+        ? `Offline · ${pendingSyncCount} pending change${pendingSyncCount === 1 ? '' : 's'}`
+        : syncState === 'error'
+          ? `Sync paused · ${pendingSyncCount} pending`
+          : pendingSyncCount > 0
+            ? `${pendingSyncCount} pending sync`
+            : 'Synced with cloud';
+
+  const handleExport = async () => {
+    const json = await exportCloudAccountJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -51,22 +70,44 @@ export function ProfileScreen() {
       <div className="grid2">
         <section className="card">
           <div className="eyebrow">Your profile</div>
-          <h2 className="mt">{data.profile ? data.profile.name : 'Growing as a guest'}</h2>
+          <h2 className="mt">
+            {authUser?.displayName || data.profile?.name || 'Growing as a guest'}
+          </h2>
           <p className="mt">
-            {data.profile
-              ? 'Your profile and garden are saved locally on this device. Cloud sync will be connected in Phase 04.'
-              : 'Create a local profile to unlock collecting additional plants before cloud accounts are connected.'}
+            {isLinkedCloudAccount
+              ? `Signed in${authUser?.email ? ` as ${authUser.email}` : ''}. Your garden syncs securely across your devices.`
+              : cloudConfigured
+                ? 'Link an account to keep collecting additional plants and sync across devices.'
+                : data.profile
+                  ? 'Your profile and garden are saved locally on this device. Connect a Firebase project in .env.local to enable cloud sync.'
+                  : 'Create a local profile to unlock collecting additional plants before connecting cloud sync.'}
+          </p>
+          <p className="small mt" data-testid="sync-status">
+            {syncBadgeLabel}
           </p>
 
-          {!data.profile ? (
+          {!isLinkedCloudAccount && (!data.profile || cloudConfigured) ? (
             <div className="mt">
               <Button
                 variant="blue"
                 fullWidth
                 onClick={() => openModal({ type: 'account' })}
               >
-                Create local profile
+                {cloudConfigured ? 'Save garden to account' : 'Create local profile'}
               </Button>
+            </div>
+          ) : null}
+
+          {cloudConfigured && authUser ? (
+            <div className="actions">
+              <Button variant="outline" onClick={() => void flushSyncOutbox()}>
+                Sync now
+              </Button>
+              {isLinkedCloudAccount ? (
+                <Button variant="outline" onClick={() => void signOutCloudAccount()}>
+                  Sign out
+                </Button>
+              ) : null}
             </div>
           ) : null}
 
@@ -141,7 +182,7 @@ export function ProfileScreen() {
             <h3>Manage your data</h3>
             <p className="mt">
               Export a backup of your garden, import a previous backup (including v1 prototype
-              exports), or reset local data on this device.
+              exports), or remove your data.
             </p>
             <input
               ref={fileInputRef}
@@ -152,15 +193,24 @@ export function ProfileScreen() {
               onChange={handleImportFile}
             />
             <div className="actions">
-              <Button variant="outline" onClick={handleExport}>
+              <Button variant="outline" onClick={() => void handleExport()}>
                 Export progress
               </Button>
               <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
                 Import backup
               </Button>
-              <Button variant="outline" onClick={() => openModal({ type: 'confirmReset' })}>
-                Reset local data
-              </Button>
+              {cloudConfigured && authUser ? (
+                <Button
+                  variant="outline"
+                  onClick={() => openModal({ type: 'confirmDeleteAccount' })}
+                >
+                  Delete account
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => openModal({ type: 'confirmReset' })}>
+                  Reset local data
+                </Button>
+              )}
             </div>
           </section>
         </div>

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+app/functions/lib/
+.firebaserc
 .env
 .env.*
 !.env.example

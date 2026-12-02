@@ -21,6 +21,7 @@ export function App() {
   const motion = useAppStore((s) => s.data.motion);
   const pageHidden = useAppStore((s) => s.pageHidden);
   const hydrate = useAppStore((s) => s.hydrate);
+  const initCloudListeners = useAppStore((s) => s.initCloudListeners);
   const syncFromPopState = useAppStore((s) => s.syncFromPopState);
   const setPageHidden = useAppStore((s) => s.setPageHidden);
   const checkForegroundReminder = useAppStore((s) => s.checkForegroundReminder);
@@ -29,6 +30,11 @@ export function App() {
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    return initCloudListeners();
+  }, [hydrated, initCloudListeners]);
 
   useEffect(() => {
     document.body.classList.toggle('motion-off', !motion);

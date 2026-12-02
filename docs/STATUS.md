@@ -3,40 +3,36 @@
 - [x] Product requirements, proposed architecture, design guidelines and staged prompts prepared.
 - [x] Phase 01 audit and implementation plan completed (`docs/AUDIT.md`) — approved by user; Git initialized (`0504c71`).
 - [x] Phase 02 production frontend completed in `app/` (`4126f9a`, `7c5b5b1`) — approved by user.
-- [x] Phase 03 voice and motion completed in `app/` — pending user review before Phase 04.
-- [ ] Phase 04 backend
+- [x] Phase 03 voice and motion completed in `app/` (`2126d22`) — approved by user.
+- [x] Phase 04 Firebase backend, Auth, rules, Cloud Functions & offline sync completed in `app/` — pending user review before Phase 05.
 - [ ] Phase 05 PWA and beta
 - [ ] Phase 06 Android
 - [ ] Phase 07 iOS
 - [ ] Phase 08 AI and billing
 - [ ] Phase 09 release
 
-## Phase 03 Evidence & Summary (2 Dec 2026)
-- **Implemented in `app/`:**
-  - **Typed Speech & TTS State Machine (`src/services/speech/speechAdapter.ts`, `src/store/useAppStore.ts`, `src/domain/ritual.ts`):**
-    - Explicit voice states (`idle`, `speaking_tts`, `listening`, `unsupported`, `permission_denied`, `error`) with injectable adapter boundaries (`configureMediaAdapters`) ready for Capacitor native adapters in Phases 06–07.
-    - **No self-count:** Mutual exclusion between TTS read-aloud (`Hear it` / `Stop audio` toggle) and mic listening, plus a 250ms echo-quiescence guard window after TTS stops.
-    - **Utterance deduplication:** Session-scoped final-result tracking + 450ms cooldown prevents duplicate browser `onresult` callbacks from double-counting a single utterance; interim results are ignored.
-    - **Encouraging accent/ASR tolerance:** Expanded contraction normalization, common homophone equivalence (`peace`/`piece`, `allowed`/`aloud`, `patience`/`patients`, `heard`/`herd`, etc.), and 1-edit tolerance on 4+ letter words while rejecting unrelated speech.
-    - **Graceful fallbacks:** Distinct friendly messages for `not-allowed`, `audio-capture`, `network` (offline), `no-speech`, and unsupported browsers; manual `Count repetition` always remains immediately available. Zero raw audio stored.
-  - **Optional Sound Effects (`src/services/audio/soundAdapter.ts`):**
-    - Muted by default (`sound: false` persisted in `AppStateV2`, toggleable via `Sound: off/on` in Profile → Garden settings); gentle Web Audio chimes on repetition, stage growth, watering, and celebration.
-  - **Motion & Garden Polish (Zero Redesign):**
-    - Per-repetition nourishment droplet + sparkle burst in `PotIllustration.tsx` and dot pop feedback in `RitualScreen.tsx`.
-    - Improved hand transplant overlay in `GardenIllustration.tsx` with root strands under root ball, release timing, settling splash droplets, and settle bounce (`~2.4s`, skipped cleanly when reduced motion is active).
-    - Independent asynchronous cycles for clouds, trees, individual flowers, butterflies, birds, gentle mature-garden bee (`21–30` daylight), and subtle night star twinkle; pauses on `document.visibilitychange` (`hidden`), `Motion: off`, and `prefers-reduced-motion: reduce`.
-    - Fixed `320px` narrow-mobile `.scene-label` clearance from the `44px` lighting button.
-    - Added typed Rive renderer boundary (`src/services/motion/riveBoundary.ts`) defaulting to `'svg'` until user-approved, license-cleared `.riv` assets exist.
+## Phase 04 Evidence & Summary (2 Dec 2026)
+- **Implemented in `app/` & `docs/`:**
+  - **Firebase Config & Strict Security Rules:** Created `app/firebase.json` (Auth 9099, Firestore 8080, Functions 5001, UI 4000, Hosting SPA rewrite + immutable hashed asset caching), `app/.firebaserc.example`, `app/firestore.rules` (default deny, owner-only `uid`, server-write-only `entitlements`/`plants`/`dailySessions`/`gardens`, no direct client tampering with `capacity`/`isAdmin`, no client profile delete), `app/firestore.indexes.json`, and `docs/FIREBASE_SETUP.md`. No real credentials, live cloud project, or paid billing were configured or deployed.
+  - **Firebase Cloud Functions (`app/functions/`):** Implemented pure, transaction-bound server logic (`functions/src/domain/rewardTransaction.ts`) and Firebase Functions v2 `onCall` wrappers (`functions/src/index.ts`, `maxInstances: 10`) for:
+    - `completeDailyRitual` (validates local date within ±1 day of server UTC, enforces deterministic `dailySessions/{localDate}` idempotency across devices, enforces guest 1-plant limit and server-verified entitlement capacity, permits free practice when full).
+    - `importGuestProgress` (safe collision-recovery merge preserving every existing cloud plant and preventing date duplicates).
+    - `exportAccountData` & `deleteAccountData` (full subcollection + Auth user deletion).
+  - **Client Firebase Auth & Offline Outbox (`app/src/services/`):**
+    - Installed `firebase` `^13.4.0`; created `services/firebase/config.ts` (graceful local fallback when env vars unset; optional emulator wiring via `VITE_FIREBASE_USE_EMULATORS=true`).
+    - Implemented `services/auth/authAdapter.ts` (Anonymous Auth + Email/Password & Google account linking with `auth/credential-already-in-use` collision recovery).
+    - Upgraded IndexedDB (`seed-of-affirmation-db` v1 → v2 in `services/storage/appDb.ts`) with `syncOutbox` store (`services/sync/outbox.ts`), deterministic operation deduplication, FIFO flush on reconnect (`online` event), and monotonic cloud/local reconciliation (`reconcileLocalAndCloudState`).
+    - Wired cloud/local sync status badge, account linking/sign-in modal, cloud export, and permanent `Delete account` confirmation into `ProfileScreen.tsx`, `AppModals.tsx`, and `useAppStore.ts`.
 - **Tests & Checks Actually Performed:**
-  - `npm run lint` (`eslint .`): **Passed** (0 errors, 0 warnings).
-  - `npm run typecheck` (`tsc -b --noEmit`): **Passed** (0 errors).
-  - `npm run test` (`vitest run`): **Passed** — 6 test files, **20/20** tests passing (including 5 new simulated speech/TTS/anti-self-count/deduplication/fallback/sound/Rive-boundary tests in `tests/unit/voice-machine.test.ts`).
-  - `npm run build` (`tsc -b && vite build`): **Passed** (2.37s; CSS `4.40 kB` gzip, JS `115.55 kB` gzip).
-  - `npm run test:e2e` (Playwright Chromium `159.0.8154.6`): **Passed** — 2/2 suites passing (5.6s production preview + 7.5s dev visual/responsive suite, including planting screen capture, `Sound: off` default, `Motion: off` `.motion-off` toggle, and zero overflow at `1440/768/390/320px`).
+  - `npm --prefix app/functions run build` (`tsc`): **Passed** (0 errors).
+  - `npm --prefix app run lint` (`eslint .`): **Passed** (0 errors, 0 warnings).
+  - `npm --prefix app run typecheck` (`tsc -b --noEmit`): **Passed** (0 errors).
+  - `npm --prefix app run test` (`vitest run`): **Passed** — 9 test files, **29/29** tests passing (including 9 new Phase 04 tests: `backend-transactions.test.ts` covering duplicate-device prevention, ±1-day timezone window, guest 1-plant limit, entitlement capacity, collision merge, export & delete; `offline-outbox.test.ts` covering deterministic outbox deduplication & conflict reconciliation; `firestore-rules-policy.test.ts` verifying static security rule invariants).
+  - `npm --prefix app run build` (`tsc -b && vite build`): **Passed** (3.05s; CSS `4.40 kB` gzip, JS `292.55 kB` gzip — noted for Phase 05 code-splitting/lazy Firebase import optimization).
+  - `npm --prefix app run test:e2e` (Playwright Chromium `159.0.8154.6`): **Passed** — 2/2 suites passing (5.8s production preview + 8.3s dev responsive suite, including `Local mode · cloud project not configured yet` badge verification and `docs/screenshots/phase-04/` captures).
   - `reference/` verified untouched.
-- **Screenshots Captured & Reviewed (`docs/screenshots/phase-03/`):**
-  - `desktop-welcome.png`, `desktop-ritual.png`, `desktop-planting.png`, `desktop-garden-30-day.png`, `desktop-garden-30-night.png`, `desktop-growth-30.png`, `desktop-profile.png`, `desktop-expand.png`, `tablet-768-garden.png`, `mobile-390-garden.png`, `mobile-390-ritual.png`, `mobile-390-growth.png`, `mobile-390-profile.png`, `mobile-320-garden.png`.
-- **Clearly Distinguished Unverified / Real-Device Items:**
-  - Speech recognition tests in Phase 03 used **simulated recognition & TTS adapters** in Vitest (headless Chromium cannot test live physical microphone acoustics, real OS speech engines, or real iPhone Safari / Android Chrome mic permissions). Real-device microphone & TTS verification will happen after HTTPS deployment in Phase 05 and native builds in Phases 06–07.
-  - **Upcoming Phase 04 Prerequisites:** Java (JDK 11/21+) and `firebase-tools` (can be installed as a project devDependency) will be needed for the local Firebase Emulator Suite & Firestore Security Rules tests.
-- **Next Recommended Phase:** Review Phase 03 changes & screenshots, then approve **Phase 04 — Firebase Backend (`prompts/04_FIREBASE.md`)**.
+- **Blockers / Unverified Live Infrastructure (Truthfully Reported):**
+  - **Live Firebase Emulator Suite not executed locally:** `java` (JDK 21) and `firebase` CLI are not installed on this Windows machine yet. Therefore, live Firestore Rules emulator execution (`@firebase/rules-unit-testing`) and live Auth/Functions emulator integration tests were **not** run in this session (only static rules policy tests + direct unit tests against the real `rewardTransaction.ts` core were executed). Follow `docs/FIREBASE_SETUP.md` to install JDK 21 + `firebase-tools` when ready to run the live Emulator Suite.
+  - **Transitive npm audit notices:** Installing `firebase@^13.4.0` introduced 4 transitive npm audit notices in `app/`, and `firebase-admin`/`firebase-functions` reported 9 moderate notices in `app/functions/`; review/update before public release in Phase 05/09.
+  - **Bundle size optimization queued for Phase 05:** Dynamically importing the Firebase SDK only when configured will reduce the initial guest JS bundle from ~292 kB gzip back toward ~115 kB gzip.
+- **Next Recommended Phase:** Review Phase 04 changes & `docs/FIREBASE_SETUP.md` (and optionally install JDK 21 + `firebase-tools` to run the live Emulator Suite), then approve **Phase 05 — PWA & Beta (`prompts/05_PWA_BETA.md`)**.

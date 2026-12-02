@@ -1,14 +1,11 @@
-import { openDB, type IDBPDatabase } from 'idb';
 import {
   createFreshState,
   LEGACY_STORAGE_KEY,
   parseAndMigrateState,
 } from '../../domain/migration';
 import type { AppStateV2 } from '../../domain/types';
+import { APP_STATE_STORE, canUseIndexedDB, getAppDb } from './appDb';
 
-const DB_NAME = 'seed-of-affirmation-db';
-const DB_VERSION = 1;
-const STORE_NAME = 'appState';
 const STATE_RECORD_KEY = 'current';
 export const FALLBACK_STORAGE_KEY = 'seed-affirmation-v2';
 
@@ -21,25 +18,6 @@ export interface LoadStateResult {
 export interface SaveStateResult {
   ok: boolean;
   warning?: string;
-}
-
-let dbPromise: Promise<IDBPDatabase> | null = null;
-
-function canUseIndexedDB(): boolean {
-  return typeof indexedDB !== 'undefined';
-}
-
-function getDb(): Promise<IDBPDatabase> {
-  if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME);
-        }
-      },
-    });
-  }
-  return dbPromise;
 }
 
 function readLocalStorageJson(key: string): unknown | null {
@@ -67,8 +45,8 @@ export async function loadPersistedState(allowDevOffset: boolean): Promise<LoadS
 
   if (canUseIndexedDB()) {
     try {
-      const db = await getDb();
-      rawV2 = (await db.get(STORE_NAME, STATE_RECORD_KEY)) ?? null;
+      const db = await getAppDb();
+      rawV2 = (await db.get(APP_STATE_STORE, STATE_RECORD_KEY)) ?? null;
     } catch {
       storageWarning = 'IndexedDB is unavailable; using browser storage fallback.';
     }
@@ -119,8 +97,8 @@ export async function savePersistedState(state: AppStateV2): Promise<SaveStateRe
   let idbSaved = false;
   if (canUseIndexedDB()) {
     try {
-      const db = await getDb();
-      await db.put(STORE_NAME, state, STATE_RECORD_KEY);
+      const db = await getAppDb();
+      await db.put(APP_STATE_STORE, state, STATE_RECORD_KEY);
       idbSaved = true;
     } catch {
       idbSaved = false;

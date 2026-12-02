@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-03');
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-04');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 async function assertNoHorizontalOverflow(page: import('@playwright/test').Page) {
@@ -111,9 +111,10 @@ test.describe('Dev server visual & responsive verification (30-plant, night, exp
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-growth-30.png') });
 
-    // My space (profile) — verify Sound muted by default & Motion toggle works
+    // My space (profile) — verify Sound muted by default, honest local sync badge & Motion toggle
     await page.getByRole('navigation', { name: /main navigation/i }).getByRole('button', { name: /my space/i }).click();
     await expect(page.getByRole('heading', { name: /my space/i })).toBeVisible();
+    await expect(page.getByTestId('sync-status')).toContainText(/local mode/i);
     await expect(page.getByRole('button', { name: 'Sound: off' })).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-profile.png') });

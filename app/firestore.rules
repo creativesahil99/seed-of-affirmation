@@ -1,0 +1,104 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidLighting(val) {
+      return val == 'morning' || val == 'night';
+    }
+
+    function isValidIntention(val) {
+      return val in ['Self-love', 'Confidence', 'Gratitude', 'Inner peace', 'Personal growth'];
+    }
+
+    // Allowed client-editable user preference keys.
+    // Protected fields (`capacity`, `entitlementCount`, `role`, `isAdmin`) can ONLY be written by Cloud Functions.
+    function onlyAllowedProfileKeys(data) {
+      return data.keys().hasOnly([
+        'schemaVersion',
+        'displayName',
+        'isAnonymous',
+        'intention',
+        'reminder',
+        'motion',
+        'sound',
+        'lighting',
+        'land',
+        'watered',
+        'timezone',
+        'started',
+        'draft',
+        'createdAt',
+        'updatedAt'
+      ]);
+    }
+
+    // Default deny everything outside explicit user-owned paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && onlyAllowedProfileKeys(request.resource.data)
+        && request.resource.data.schemaVersion == 2
+        && isValidLighting(request.resource.data.lighting)
+        && isValidIntention(request.resource.data.intention)
+        && request.resource.data.motion is bool
+        && request.resource.data.sound is bool
+        && request.resource.data.land is int
+        && request.resource.data.land >= 0;
+
+      allow update: if isOwner(uid)
+        && onlyAllowedProfileKeys(request.resource.data)
+        && request.resource.data.schemaVersion == 2
+        && isValidLighting(request.resource.data.lighting)
+        && isValidIntention(request.resource.data.intention)
+        && request.resource.data.motion is bool
+        && request.resource.data.sound is bool
+        && request.resource.data.land is int
+        && request.resource.data.land >= 0
+        && (!('watered' in request.resource.data) || request.resource.data.watered == null || isValidDateKey(request.resource.data.watered));
+
+      // Account deletion runs through server-side Cloud Function so all subcollections and Auth are cleaned atomically.
+      allow delete: if false;
+
+      // Gardens: owner can read; Cloud Functions manage plot creation and expansion capacity.
+      match /gardens/{gardenId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      // Daily sessions: owner can read; Cloud Functions enforce unique 1/day collectible rewards and timezone bounds.
+      match /dailySessions/{localDate} {
+        allow read: if isOwner(uid) && isValidDateKey(localDate);
+        allow write: if false;
+      }
+
+      // Earned plants: owner can read; never client-editable or client-deletable.
+      match /plants/{plantId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      // Purchase entitlements: strictly server-write-only. Clients can read their own entitlements only.
+      match /entitlements/{entitlementId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+  }
+}

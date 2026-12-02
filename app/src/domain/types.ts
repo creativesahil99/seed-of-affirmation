@@ -69,4 +69,5 @@ export type ActiveModal =
   | { type: 'dayDetail'; dateKey: string }
   | { type: 'confirmFullDemo' }
   | { type: 'confirmReset' }
+  | { type: 'confirmDeleteAccount' }
   | null;

@@ -9,43 +9,157 @@ import { useAppStore } from '../../store/useAppStore';
 
 function AccountModalContent() {
   const data = useAppStore((s) => s.data);
+  const cloudConfigured = useAppStore((s) => s.cloudConfigured);
   const saveLocalProfile = useAppStore((s) => s.saveLocalProfile);
+  const linkEmailAccount = useAppStore((s) => s.linkEmailAccount);
+  const signInEmailAccount = useAppStore((s) => s.signInEmailAccount);
+  const linkOrSignInGoogle = useAppStore((s) => s.linkOrSignInGoogle);
   const closeModal = useAppStore((s) => s.closeModal);
   const beginRitual = useAppStore((s) => s.beginRitual);
 
-  const [name, setName] = useState('');
+  const [name, setName] = useState(data.profile?.name ?? '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'create' | 'signin'>('create');
+  const [busy, setBusy] = useState(false);
+
   const todayKey = getEffectiveDateKey(import.meta.env.DEV ? data.offset : 0, 0);
   const canGuestPractice = data.plants.length > 0 && !isTodayComplete(data, todayKey);
 
+  if (!cloudConfigured) {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveLocalProfile(name);
+        }}
+      >
+        <div className="eyebrow">Keep what you’ve grown</div>
+        <h2 className="mt">A garden of your own.</h2>
+        <p>
+          Create a local profile to keep growing additional plants on this device. Connect your
+          Firebase project in <code>.env.local</code> when ready for cloud sync.
+        </p>
+        <label className="field">
+          Your first name
+          <input
+            maxLength={40}
+            placeholder="Your name"
+            autoComplete="given-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <div className="stack">
+          <Button type="submit" variant="blue" fullWidth>
+            Save local profile
+          </Button>
+          <Button variant="text" fullWidth onClick={closeModal}>
+            Maybe later
+          </Button>
+          {canGuestPractice ? (
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => {
+                closeModal();
+                beginRitual(true);
+              }}
+            >
+              Practice without collecting
+            </Button>
+          ) : null}
+        </div>
+      </form>
+    );
+  }
+
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        saveLocalProfile(name);
+        setBusy(true);
+        try {
+          if (mode === 'create') {
+            await linkEmailAccount(name, email, password);
+          } else {
+            await signInEmailAccount(email, password);
+          }
+        } finally {
+          setBusy(false);
+        }
       }}
     >
       <div className="eyebrow">Keep what you’ve grown</div>
-      <h2 className="mt">A garden of your own.</h2>
+      <h2 className="mt">
+        {mode === 'create' ? 'Save your garden.' : 'Welcome back.'}
+      </h2>
       <p>
-        Create a local profile to keep growing additional plants on this device. Cloud account
-        sync will arrive in Phase 04.
+        {mode === 'create'
+          ? 'Link an account to keep your first plant and collect more across devices.'
+          : 'Sign in to restore your garden. Any guest plants from today will be preserved.'}
       </p>
+
+      {mode === 'create' ? (
+        <label className="field">
+          Your first name
+          <input
+            maxLength={40}
+            placeholder="Your name"
+            autoComplete="given-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+      ) : null}
+
       <label className="field">
-        Your first name
+        Email
         <input
-          maxLength={40}
-          placeholder="Your name"
-          autoComplete="given-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          type="email"
+          placeholder="you@example.com"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
         />
       </label>
+
+      <label className="field">
+        Password
+        <input
+          type="password"
+          placeholder="At least 6 characters"
+          autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+
       <div className="stack">
-        <Button type="submit" variant="blue" fullWidth>
-          Save local profile
+        <Button type="submit" variant="blue" fullWidth disabled={busy}>
+          {mode === 'create' ? 'Create account & save garden' : 'Sign in'}
         </Button>
-        <Button variant="text" fullWidth onClick={closeModal}>
-          Maybe later
+        <Button
+          variant="outline"
+          fullWidth
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await linkOrSignInGoogle();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Continue with Google
+        </Button>
+        <Button
+          variant="text"
+          fullWidth
+          onClick={() => setMode(mode === 'create' ? 'signin' : 'create')}
+        >
+          {mode === 'create' ? 'Already have an account? Sign in' : 'New here? Create an account'}
         </Button>
         {canGuestPractice ? (
           <Button
@@ -144,20 +258,23 @@ export function AppModals() {
   const modal = useAppStore((s) => s.modal);
   const closeModal = useAppStore((s) => s.closeModal);
   const resetAllProgress = useAppStore((s) => s.resetAllProgress);
+  const deleteCloudAccount = useAppStore((s) => s.deleteCloudAccount);
   const devLoadFullGarden = useAppStore((s) => s.devLoadFullGarden);
 
   const ariaLabel =
     modal?.type === 'account'
-      ? 'Save local profile'
+      ? 'Save your garden account'
       : modal?.type === 'reminder'
         ? 'Daily reminder preference'
         : modal?.type === 'dayDetail'
           ? `Details for ${modal.dateKey}`
           : modal?.type === 'confirmFullDemo'
             ? 'Preview a full garden'
-            : modal?.type === 'confirmReset'
-              ? 'Reset local data'
-              : 'Dialog';
+            : modal?.type === 'confirmDeleteAccount'
+              ? 'Delete account permanently'
+              : modal?.type === 'confirmReset'
+                ? 'Reset local data'
+                : 'Dialog';
 
   return (
     <Modal isOpen={modal !== null} ariaLabel={ariaLabel} onClose={closeModal}>
@@ -191,6 +308,23 @@ export function AppModals() {
           <div className="stack">
             <Button variant="blue" fullWidth onClick={resetAllProgress}>
               Reset my local data
+            </Button>
+            <Button variant="text" fullWidth onClick={closeModal}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : null}
+      {modal?.type === 'confirmDeleteAccount' ? (
+        <>
+          <h2>Delete your account?</h2>
+          <p>
+            This permanently deletes your cloud account, sessions, plants, and local data. Export a
+            backup first if you want to keep your records.
+          </p>
+          <div className="stack">
+            <Button variant="blue" fullWidth onClick={() => void deleteCloudAccount()}>
+              Permanently delete account
             </Button>
             <Button variant="text" fullWidth onClick={closeModal}>
               Cancel
