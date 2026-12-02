@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-08');
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-09');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 async function assertNoHorizontalOverflow(page: import('@playwright/test').Page) {
@@ -89,6 +89,13 @@ test.describe('Production preview build (no dev controls)', () => {
     const manifestJson = (await manifestRes.json()) as { name?: string; icons?: unknown[] };
     expect(manifestJson.name).toBe('Seed of Affirmation');
     expect(Array.isArray(manifestJson.icons) && manifestJson.icons.length >= 2).toBe(true);
+
+    // Phase 09 Release verification: standalone /privacy.html returns HTTP 200 with account deletion anchor
+    const privacyRes = await page.request.get('http://127.0.0.1:4173/privacy.html');
+    expect(privacyRes.status()).toBe(200);
+    const privacyHtml = await privacyRes.text();
+    expect(privacyHtml).toContain('id="delete-account"');
+    expect(privacyHtml).toContain('Zero raw audio storage');
 
     // Wait for Workbox service worker to activate and control the page
     const swActive = await page.evaluate(async () => {

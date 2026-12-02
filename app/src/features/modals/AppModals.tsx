@@ -369,7 +369,11 @@ export function AppModals() {
           </p>
           <p>
             <strong>Control:</strong> You can export your data as JSON or delete your local/cloud
-            records anytime from My space.
+            records anytime from My space.{' '}
+            <a href="/privacy.html" target="_blank" rel="noreferrer">
+              Read full privacy &amp; data deletion policy
+            </a>
+            .
           </p>
           <Button variant="secondary" fullWidth onClick={closeModal}>
             Close

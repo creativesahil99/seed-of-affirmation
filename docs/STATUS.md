@@ -8,8 +8,35 @@
 - [x] Phase 05 PWA, offline shell, Web Push opt-in, privacy disclosures & Hosting preview runbook completed in `app/` (`539c1e4`) — approved by user.
 - [x] Phase 06 Android Capacitor 8 integration, native adapters & Android Studio/AAB guide completed in `app/` — approved by user (with subsequent UX/audio polish commits `a173ca9`, `4bb9649`, `c1dd56b`).
 - [x] Phase 07 iOS Capacitor 8 integration, `Info.plist` permissions, safe areas, Sign in with Apple & macOS/TestFlight guide completed in `app/` (`7dfa152`) — approved by user.
-- [x] Phase 08 AI safeguards, curated fallback, sandbox \$1 expansion ledger, restore purchases & merchant/store billing guide completed in `app/` — pending user review.
-- [ ] Phase 09 release
+- [x] Phase 08 AI safeguards, curated fallback, sandbox \$1 expansion ledger, restore purchases & merchant/store billing guide completed in `app/` (`71055a8`) — approved by user.
+- [x] Phase 09 Release & Final QA audit, standalone `/privacy.html`, Hosting security headers, dependency audit & `docs/RELEASE_CHECKLIST.md` completed — awaiting founder review & explicit approval before any deployment, live billing, or store submission.
+
+## Phase 09 Evidence & Summary (2 Dec 2026)
+- **Full `docs/05_TEST_RELEASE.md` Audit & Release Polishing:**
+  - **Standalone Privacy Policy & Data Deletion URL (`app/public/privacy.html`):** Added store-ready static `/privacy.html` (with `#delete-account` anchor for Google Play & App Store Connect submission requirements), linked from the in-app Privacy modal (`AppModals.tsx`), and excluded from Workbox SPA `navigateFallbackDenylist` in `app/vite.config.ts` so `/privacy.html` renders directly both online and offline.
+  - **Production Hosting Security Headers (`app/firebase.json`):** Added `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), geolocation=()`, and `Cache-Control: no-cache` for `/sw.js` and `/index.html`.
+  - **Release Checklist & Honest Verification Matrix (`docs/RELEASE_CHECKLIST.md`):** Documented every `docs/05_TEST_RELEASE.md` criterion, exact browsers/devices tested vs. unverified native/store items, dependency audit analysis, zero-Mac iPhone & Android HTTPS phone testing guide, and final pre-submission founder approval gate.
+- **Security, Bundle & Dependency Audit Actually Performed:**
+  - **Production Bundle Scan (`app/dist/assets/*.js`):** Confirmed `0` occurrences of dev simulation controls (`Developer simulation tools`, `dev-tools`) or private keys/secrets.
+  - **Git Tracked Secrets Check:** Confirmed zero `.env`, `.jks`, `.keystore`, `.p12`, `.mobileprovision`, `.firebaserc`, or service-account files tracked (only placeholder `app/.env.example`).
+  - **Production Dependency Audit (`npm audit --omit=dev`):**
+    - `app/`: `4 high` from 1 transitive package (`@grpc/grpc-js <= 1.13.5` under `firebase` Node transport; non-reachable in browser bundles; avoid `--force` downgrade to `firebase@9.14.0`).
+    - `app/functions/`: `8 moderate` from 1 transitive package (`uuid < 11.1.1` under `firebase-admin@13`; upgrade `firebase-admin` alongside compatible `firebase-functions` before live Cloud Functions deploy).
+- **Tests & Checks Actually Performed:**
+  - `npm --prefix app/functions run build`: **Passed** (`tsc` 0 errors).
+  - `npm --prefix app run lint`: **Passed** (0 errors, 0 warnings).
+  - `npm --prefix app run typecheck`: **Passed** (0 errors).
+  - `npm --prefix app run test`: **Passed** — 14 test files, **57/57** tests passing (including 5 new tests in `tests/unit/release-readiness.test.ts`).
+  - `npm --prefix app run build`: **Passed** (3.19s Vite + Workbox SW precaching 46 entries / `1569.27 KiB`, including `/privacy.html` and all 25 Kokoro MP3 voice clips).
+  - `npx cap sync ios` & `npx cap sync android`: **Passed** (4 native plugins synced cleanly on both platforms).
+  - `npm --prefix app run test:e2e`: **Passed** — 2/2 Playwright Chromium suites (`6.7s` production preview including `/privacy.html` HTTP 200 + `#delete-account` + offline SW reload + `8.2s` dev responsive suite across `1440/768/390/320px`; 14 screenshots saved in `docs/screenshots/phase-09/`).
+  - `reference/` verified untouched.
+- **Remaining Pre-Launch Real-Device & Store Actions (Truthfully Reported):**
+  - Real iPhone Safari & real Android Chrome testing over HTTPS (recommended first step via free HTTPS preview deploy).
+  - Live Firebase Emulator & hosted Firebase project connection (`docs/FIREBASE_SETUP.md`, `docs/PWA_BETA_DEPLOY.md`).
+  - Native Android `.apk`/`.aab` build & physical Android QA on Android Studio (`docs/ANDROID_GUIDE.md`).
+  - Native iOS `.ipa`, code signing & TestFlight / physical iPhone QA on macOS + Xcode (`docs/IOS_GUIDE.md`).
+  - Final App/Bundle ID confirmation, merchant country eligibility verification, and explicit founder approval before any public release or live charge (`docs/AI_BILLING_GUIDE.md`, `docs/RELEASE_CHECKLIST.md`).
 
 ## Phase 08 Evidence & Summary (2 Dec 2026)
 - **Strict Cost & Live-Charge Safety:** Both paid AI generation (`AI_AFFIRMATIONS_ENABLED`) and live billing (`LIVE_BILLING_ENABLED`) remain **disabled by default** — zero paid external API calls or live charges were enabled or executed.
