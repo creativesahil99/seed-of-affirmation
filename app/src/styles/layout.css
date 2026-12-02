@@ -1,0 +1,258 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.sidebar {
+  background: var(--white);
+  border-right: 1px solid var(--line);
+  padding: 30px 18px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.logo {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 9px;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.05;
+  letter-spacing: -0.6px;
+  color: var(--ink);
+}
+
+.logo svg {
+  flex: none;
+}
+
+.logo small {
+  display: block;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-top: 5px;
+  font-size: 11px;
+}
+
+.nav {
+  margin-top: 46px;
+  display: grid;
+  gap: 6px;
+}
+
+.nav button {
+  background: none;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: #53655b;
+  padding: 13px;
+  min-height: 44px;
+  border-radius: 11px;
+  font-weight: 650;
+}
+
+.nav button.active {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.nav button:hover {
+  background: var(--green-soft-hover);
+}
+
+.side-note {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 18px 8px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.side-note b {
+  color: var(--green);
+}
+
+.main {
+  min-width: 0;
+  max-width: var(--content-max);
+  width: 100%;
+  margin: 0 auto;
+  padding: 26px 38px 42px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.topbar .mobile-logo {
+  display: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  background: var(--white);
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--green);
+  white-space: nowrap;
+}
+
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  margin-bottom: 23px;
+}
+
+.title-row p {
+  margin-top: 10px;
+}
+
+.grid2 {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.6fr) minmax(250px, 1fr);
+  gap: 20px;
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.between {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.center {
+  text-align: center;
+}
+
+.mt {
+  margin-top: 16px;
+}
+
+.mb {
+  margin-bottom: 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.mobile-nav {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .shell {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding: 25px 12px;
+  }
+  .main {
+    padding: 25px;
+  }
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .shell {
+    display: block;
+  }
+  .sidebar {
+    display: none;
+  }
+  .main {
+    padding: 17px 16px calc(95px + env(safe-area-inset-bottom));
+  }
+  .topbar {
+    margin-bottom: 23px;
+  }
+  .topbar .mobile-logo {
+    display: flex;
+    font-size: 15px;
+    padding: 0;
+  }
+  .topbar .desktop-crumb {
+    display: none;
+  }
+  .topbar .tag {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .logo small {
+    display: none;
+  }
+  .title-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .title-row h1 {
+    font-size: 36px;
+    letter-spacing: -1.5px;
+  }
+  .mobile-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--white);
+    border-top: 1px solid var(--line);
+    padding: 6px 3px calc(7px + env(safe-area-inset-bottom));
+    z-index: 20;
+  }
+  .mobile-nav button {
+    border: 0;
+    background: none;
+    color: #53655b;
+    display: grid;
+    place-items: center;
+    gap: 3px;
+    font-size: 11px;
+    padding: 6px 2px;
+    min-height: 44px;
+  }
+  .mobile-nav button.active {
+    color: var(--green);
+    font-weight: 750;
+  }
+  .mobile-nav button.active .icon {
+    background: var(--green-soft);
+    border-radius: 8px;
+    box-sizing: content-box;
+    padding: 3px 10px;
+  }
+}

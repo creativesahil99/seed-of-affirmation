@@ -1,0 +1,111 @@
+import { useEffect } from 'react';
+import { AppShell } from './components/AppShell';
+import { Toast } from './components/Toast';
+import { DevTools } from './dev/DevTools';
+import { ExpandScreen } from './features/expansion/ExpandScreen';
+import { GardenScreen } from './features/garden/GardenScreen';
+import { GrowthScreen } from './features/growth/GrowthScreen';
+import { AppModals } from './features/modals/AppModals';
+import { WelcomeScreen } from './features/onboarding/WelcomeScreen';
+import { ProfileScreen } from './features/profile/ProfileScreen';
+import { BloomScreen } from './features/ritual/BloomScreen';
+import { CelebrateScreen } from './features/ritual/CelebrateScreen';
+import { IntentionScreen } from './features/ritual/IntentionScreen';
+import { PlantingScreen } from './features/ritual/PlantingScreen';
+import { RitualScreen } from './features/ritual/RitualScreen';
+import { useAppStore } from './store/useAppStore';
+
+export function App() {
+  const hydrated = useAppStore((s) => s.hydrated);
+  const view = useAppStore((s) => s.view);
+  const motion = useAppStore((s) => s.data.motion);
+  const pageHidden = useAppStore((s) => s.pageHidden);
+  const hydrate = useAppStore((s) => s.hydrate);
+  const syncFromPopState = useAppStore((s) => s.syncFromPopState);
+  const setPageHidden = useAppStore((s) => s.setPageHidden);
+  const checkForegroundReminder = useAppStore((s) => s.checkForegroundReminder);
+  const stopMic = useAppStore((s) => s.stopMic);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  useEffect(() => {
+    document.body.classList.toggle('motion-off', !motion);
+  }, [motion]);
+
+  useEffect(() => {
+    document.body.classList.toggle('page-hidden', pageHidden);
+  }, [pageHidden]);
+
+  useEffect(() => {
+    const onPopState = () => syncFromPopState();
+    const onVisibilityChange = () => {
+      setPageHidden(document.hidden);
+      if (document.hidden) {
+        stopMic();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('hashchange', onPopState);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('hashchange', onPopState);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [syncFromPopState, setPageHidden, stopMic]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      checkForegroundReminder();
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [checkForegroundReminder]);
+
+  if (!hydrated) {
+    return (
+      <div className="shell">
+        <main className="main">
+          <p className="small">Preparing your little garden…</p>
+        </main>
+      </div>
+    );
+  }
+
+  const screen = (() => {
+    switch (view) {
+      case 'welcome':
+        return <WelcomeScreen />;
+      case 'intention':
+        return <IntentionScreen />;
+      case 'ritual':
+        return <RitualScreen />;
+      case 'bloom':
+        return <BloomScreen />;
+      case 'planting':
+        return <PlantingScreen />;
+      case 'celebrate':
+        return <CelebrateScreen />;
+      case 'growth':
+        return <GrowthScreen />;
+      case 'profile':
+        return <ProfileScreen />;
+      case 'expand':
+        return <ExpandScreen />;
+      case 'garden':
+      default:
+        return <GardenScreen />;
+    }
+  })();
+
+  return (
+    <>
+      <AppShell footer={import.meta.env.DEV ? <DevTools /> : null}>{screen}</AppShell>
+      <AppModals />
+      <Toast />
+    </>
+  );
+}
+
+export default App;

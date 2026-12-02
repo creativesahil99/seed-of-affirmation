@@ -1,0 +1,196 @@
+.wind {
+  stroke-dasharray: 55 300;
+  animation: wind 6s linear infinite;
+}
+
+.cloud {
+  animation: drift 20s ease-in-out infinite alternate;
+  transform-box: fill-box;
+}
+
+.sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sway 4.8s ease-in-out infinite;
+}
+
+.flutter {
+  animation: flutter 9s ease-in-out infinite;
+  transform-box: fill-box;
+}
+
+.wing {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: wing 0.35s alternate infinite;
+}
+
+.plant-grow {
+  animation: grow 0.65s cubic-bezier(0.22, 0.8, 0.35, 1.1) both;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.plant-in {
+  animation: plantin 2.4s ease-in-out both;
+}
+
+.hand-in {
+  animation: handin 2.4s ease-in-out both;
+}
+
+.droplet {
+  animation: drop 1.3s ease-in infinite;
+  opacity: 0;
+}
+
+.mic.listening {
+  animation: pulse 1.5s infinite;
+}
+
+/* Motion disabled via user setting */
+.motion-off *,
+.motion-off *::before,
+.motion-off *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.motion-off .hand-in {
+  opacity: 0;
+}
+
+.motion-off .plant-in {
+  transform: none;
+}
+
+/* Pause ambient motion when document tab is hidden */
+.page-hidden * {
+  animation-play-state: paused !important;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(22px);
+  }
+}
+
+@keyframes wind {
+  0% {
+    stroke-dashoffset: 160;
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 0.7;
+  }
+  100% {
+    stroke-dashoffset: -160;
+    opacity: 0;
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes flutter {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(40px, -20px);
+  }
+  70% {
+    transform: translate(75px, 10px);
+  }
+}
+
+@keyframes wing {
+  to {
+    transform: scaleX(0.24);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 15px #d9e5ff;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scale(0.92);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes plantin {
+  0%,
+  25% {
+    transform: translateY(-100px);
+    opacity: 0.7;
+  }
+  75%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes handin {
+  0% {
+    transform: translate(230px, -100px);
+    opacity: 0;
+  }
+  25% {
+    transform: translate(0, -100px);
+    opacity: 1;
+  }
+  75% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(230px, -70px);
+    opacity: 0;
+  }
+}
+
+@keyframes drop {
+  0% {
+    transform: translateY(-35px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(90px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .hand-in {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,164 @@
+import { useRef, useState } from 'react';
+import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icons';
+import { PageHeader } from '../../components/PageHeader';
+import { GARDEN_CAPACITY_PER_LAND } from '../../domain/garden';
+import { useAppStore } from '../../store/useAppStore';
+
+export function ProfileScreen() {
+  const data = useAppStore((s) => s.data);
+  const openModal = useAppStore((s) => s.openModal);
+  const saveReminder = useAppStore((s) => s.saveReminder);
+  const removeReminder = useAppStore((s) => s.removeReminder);
+  const toggleMotion = useAppStore((s) => s.toggleMotion);
+  const toggleLighting = useAppStore((s) => s.toggleLighting);
+  const navigate = useAppStore((s) => s.navigate);
+  const exportProgressJson = useAppStore((s) => s.exportProgressJson);
+  const importProgressJson = useAppStore((s) => s.importProgressJson);
+
+  const [reminderInput, setReminderInput] = useState(data.reminder || '07:00');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const gardenCount = data.capacity / GARDEN_CAPACITY_PER_LAND;
+
+  const handleExport = () => {
+    const json = exportProgressJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'seed-of-affirmation-progress.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    importProgressJson(text);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="My space"
+        subtitle="Make your daily ritual feel like your own."
+      />
+
+      <div className="grid2">
+        <section className="card">
+          <div className="eyebrow">Your profile</div>
+          <h2 className="mt">{data.profile ? data.profile.name : 'Growing as a guest'}</h2>
+          <p className="mt">
+            {data.profile
+              ? 'Your profile and garden are saved locally on this device. Cloud sync will be connected in Phase 04.'
+              : 'Create a local profile to unlock collecting additional plants before cloud accounts are connected.'}
+          </p>
+
+          {!data.profile ? (
+            <div className="mt">
+              <Button
+                variant="blue"
+                fullWidth
+                onClick={() => openModal({ type: 'account' })}
+              >
+                Create local profile
+              </Button>
+            </div>
+          ) : null}
+
+          <div className="mt">
+            <h3>Daily reminder</h3>
+            <p className="small mt">
+              Choose a preferred time. Background push and native reminders will be connected in
+              Phases 05–07; right now reminders check only while the app is open.
+            </p>
+            <div className="actions">
+              <Button variant="secondary" onClick={() => setReminderInput('07:00')}>
+                <Icon name="sun" /> Morning
+              </Button>
+              <Button variant="secondary" onClick={() => setReminderInput('21:00')}>
+                <Icon name="moon" /> Bedtime
+              </Button>
+            </div>
+            <label className="field">
+              Preferred time
+              <input
+                type="time"
+                value={reminderInput}
+                onChange={(e) => setReminderInput(e.target.value)}
+              />
+            </label>
+            <div className="stack">
+              <Button fullWidth onClick={() => saveReminder(reminderInput)}>
+                Save reminder
+              </Button>
+              {data.reminder ? (
+                <Button variant="text" fullWidth onClick={removeReminder}>
+                  Remove reminder
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        <div className="stack">
+          <section className="card">
+            <h3>Garden settings</h3>
+            <p className="mt">Choose the environment and motion that feel comfortable.</p>
+            <div className="actions">
+              <Button variant="outline" onClick={toggleMotion}>
+                {data.motion ? 'Motion: on' : 'Motion: off'}
+              </Button>
+              <Button variant="outline" onClick={toggleLighting}>
+                {data.lighting === 'morning' ? 'Daylight' : 'Nighttime'}
+              </Button>
+            </div>
+          </section>
+
+          <section className="card">
+            <h3>Garden land</h3>
+            <p className="mt">
+              {data.capacity} available plant spaces across {gardenCount} garden
+              {gardenCount === 1 ? '' : 's'}.
+            </p>
+            <div className="mt">
+              <Button variant="secondary" fullWidth onClick={() => navigate('expand')}>
+                View expansion · $1
+              </Button>
+            </div>
+          </section>
+
+          <section className="card">
+            <h3>Manage your data</h3>
+            <p className="mt">
+              Export a backup of your garden, import a previous backup (including v1 prototype
+              exports), or reset local data on this device.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Import garden progress JSON"
+              onChange={handleImportFile}
+            />
+            <div className="actions">
+              <Button variant="outline" onClick={handleExport}>
+                Export progress
+              </Button>
+              <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+                Import backup
+              </Button>
+              <Button variant="outline" onClick={() => openModal({ type: 'confirmReset' })}>
+                Reset local data
+              </Button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

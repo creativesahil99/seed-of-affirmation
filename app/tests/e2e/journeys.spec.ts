@@ -1,0 +1,162 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-02');
+fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+
+async function assertNoHorizontalOverflow(page: import('@playwright/test').Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(overflow).toBe(false);
+}
+
+test.describe('Production preview build (no dev controls)', () => {
+  test('guest first plant journey, reload persistence, tappable plant, and production-only checks', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('http://127.0.0.1:4173/');
+
+    // Clear any leftover browser storage cleanly
+    await page.evaluate(async () => {
+      localStorage.clear();
+      if ('indexedDB' in window) {
+        indexedDB.deleteDatabase('seed-of-affirmation-db');
+      }
+    });
+    await page.reload();
+
+    await expect(page.getByRole('heading', { name: /good things/i })).toBeVisible();
+    // Developer simulation tools MUST be absent in production build
+    await expect(page.getByTestId('dev-tools')).toHaveCount(0);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-welcome.png') });
+
+    // Intention -> Ritual
+    await page.getByRole('button', { name: /plant my first seed/i }).click();
+    await expect(page.getByRole('heading', { name: /what would you like to nurture/i })).toBeVisible();
+    await page.getByRole('button', { name: /receive my seed/i }).click();
+
+    const countBtn = page.getByRole('button', { name: /count repetition/i });
+    for (let i = 0; i < 6; i += 1) {
+      await countBtn.click();
+    }
+    await expect(page.getByText('Affirmation 2 of 5')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-ritual.png') });
+
+    // Pause & save, then reload to verify real IndexedDB/localStorage persistence
+    await page.getByRole('button', { name: /pause & save/i }).click();
+    await expect(page.getByRole('button', { name: /continue my ritual/i })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /continue my ritual/i })).toBeVisible();
+
+    // Resume and complete remaining 19 repetitions
+    await page.getByRole('button', { name: /continue my ritual/i }).click();
+    for (let i = 0; i < 19; i += 1) {
+      await page.getByRole('button', { name: /count repetition/i }).click();
+    }
+
+    await expect(page.getByRole('heading', { name: /look what you’ve grown/i })).toBeVisible();
+    await page.getByRole('button', { name: /plant in my garden/i }).click();
+    await expect(page.getByRole('heading', { name: /you did it!/i })).toBeVisible({
+      timeout: 5000,
+    });
+
+    await page.getByRole('button', { name: /continue to garden/i }).click();
+    await expect(page.getByText('1 / 30 plants')).toBeVisible();
+
+    // Reload and verify 1 plant persisted
+    await page.reload();
+    await expect(page.getByText('1 / 30 plants')).toBeVisible();
+
+    // Tap the earned plant directly inside the living garden SVG
+    await page.getByRole('button', { name: /plant 1, grown on/i }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+test.describe('Dev server visual & responsive verification (30-plant, night, expansion, mobile)', () => {
+  test('captures desktop, tablet, and mobile screenshots with zero horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('http://127.0.0.1:5173/');
+
+    // Dev tools MUST be available in dev mode
+    const devTools = page.getByTestId('dev-tools');
+    await expect(devTools).toBeVisible();
+    await devTools.locator('summary').click();
+    await page.getByRole('button', { name: /preview full garden/i }).click();
+    await page.getByRole('button', { name: /load full garden preview/i }).click();
+
+    await expect(page.getByText('30 / 30 plants')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-garden-30-day.png') });
+
+    // Night lighting toggle
+    await page.getByRole('button', { name: /night lighting/i }).click();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-garden-30-night.png') });
+    await page.getByRole('button', { name: /morning lighting/i }).click();
+
+    // My growth (calendar + separate 30-slot collection)
+    await page.getByRole('navigation', { name: /main navigation/i }).getByRole('button', { name: /my growth/i }).click();
+    await expect(page.getByText(/garden 1 · 30\/30/i)).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-growth-30.png') });
+
+    // My space (profile)
+    await page.getByRole('navigation', { name: /main navigation/i }).getByRole('button', { name: /my space/i }).click();
+    await expect(page.getByRole('heading', { name: /my space/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-profile.png') });
+
+    // Expansion screen & simulated unlock preserves Garden 01 and opens Garden 02
+    await page.getByRole('button', { name: /view expansion/i }).click();
+    await expect(page.getByRole('heading', { name: /more room to flourish/i })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-expand.png') });
+
+    await page.getByRole('button', { name: /unlock 30 spaces/i }).click();
+    await expect(page.getByText('0 / 30 plants')).toBeVisible();
+    await page.getByRole('button', { name: /← previous/i }).click();
+    await expect(page.getByText('30 / 30 plants')).toBeVisible();
+    // Wait for toast to auto-dismiss before responsive visual screenshots
+    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 5000 });
+
+    // Tablet 768x1024
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'tablet-768-garden.png') });
+
+    // Mobile 390x844
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-garden.png') });
+
+    await page.getByRole('navigation', { name: /mobile navigation/i }).getByRole('button', { name: /growth/i }).click();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-growth.png') });
+
+    await page.getByRole('navigation', { name: /mobile navigation/i }).getByRole('button', { name: /me/i }).click();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-profile.png') });
+
+    // Mobile practice ritual screenshot
+    await page.getByRole('navigation', { name: /mobile navigation/i }).getByRole('button', { name: /garden/i }).click();
+    await page.getByRole('button', { name: /practice again/i }).click();
+    await page.getByRole('button', { name: /receive my seed/i }).click();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-ritual.png') });
+
+    // Narrow mobile 320x568 overflow check
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.getByRole('navigation', { name: /mobile navigation/i }).getByRole('button', { name: /garden/i }).click();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-320-garden.png') });
+  });
+});

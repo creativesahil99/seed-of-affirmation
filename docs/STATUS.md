@@ -1,8 +1,8 @@
 # Status
 - [x] Original standalone and PWA source supplied; immutable references saved.
 - [x] Product requirements, proposed architecture, design guidelines and staged prompts prepared.
-- [x] Phase 01 audit and implementation plan completed (`docs/AUDIT.md`) — pending user review & optional live Chrome screenshot pass (see blocker below)
-- [ ] Phase 02 production frontend
+- [x] Phase 01 audit and implementation plan completed (`docs/AUDIT.md`) — approved by user; Git initialized (`0504c71`).
+- [x] Phase 02 production frontend completed in `app/` — pending user review before Phase 03.
 - [ ] Phase 03 voice and motion
 - [ ] Phase 04 backend
 - [ ] Phase 05 PWA and beta
@@ -11,15 +11,26 @@
 - [ ] Phase 08 AI and billing
 - [ ] Phase 09 release
 
-## Phase 01 Evidence & Blockers (2 Dec 2026)
-- **Completed:**
-  - Read and verified `AGENTS.md`, `README_START_HERE.md`, `docs/01_PRODUCT.md`–`06_SOURCES.md`, `prompts/01_AUDIT.md`, `reference/approved-mvp.html`, all files in `reference/prototype/`, and all 7 images in `reference/visuals/`.
-  - Confirmed `reference/approved-mvp.html` and `reference/prototype/index.html` differ only by `<link rel="manifest">` (line 1) and service-worker registration (line 42).
-  - Verified local toolchain: Node `v24.14.1`, npm `11.11.0`, Git `2.53.0.windows.2` (`.git` not initialized yet); Java, Firebase CLI, and Android SDK not yet installed (not needed until Phases 04–06).
-  - Ran `reference/prototype/` locally via zero-dependency Node static server on `http://127.0.0.1:4173` (stopped cleanly after check).
-  - Verified compatible dependency versions as of Dec 2026: React `19.3.1`, Vite `8.4.0`, TypeScript `~6.0.2` (chosen over TS 7.0 due to `typescript-eslint` incompatibility), `vite-plugin-pwa` `2.0.0`, Zustand `5.1.0`, `idb` `8.0.0`, Vitest `5.1.2`, Playwright `1.65.1`, Firebase `13.4.0`, Capacitor `8.6.x` (matching community speech/TTS v8 plugins).
-  - Authored `docs/AUDIT.md` with full inventory, data schema, prototype bug/accessibility findings, security/performance/mobile requirements, proposed architecture, and phased implementation plan. `reference/` and `app/` remain untouched.
-- **Blockers / Unverified Items:**
-  - **Chrome Remote Debugging unavailable (`DevToolsActivePort` ENOENT):** Automated browser inspection and fresh desktop/mobile screenshots of the live localhost server could not run until Chrome remote debugging is enabled at `chrome://inspect/#remote-debugging`. Live reload persistence, live SW registration, and live microphone were therefore not executed yet.
-  - **Git not initialized:** Recommended to initialize Git and commit the clean Phase 01 baseline before starting Phase 02.
-- **Next Recommended Phase:** Review & approve `docs/AUDIT.md` (and optionally enable Chrome remote debugging for a live screenshot capture), initialize Git baseline, then approve **Phase 02 (`prompts/02_FRONTEND.md`)**.
+## Phase 02 Evidence & Summary (2 Dec 2026)
+- **Git Checkpoint:** Initialized Git and committed Phase 01 baseline (`0504c71`) prior to scaffolding `app/`. `reference/` verified 100% untouched (`git status --short reference/` empty).
+- **Implemented in `app/`:**
+  - Scaffolded React `19.3.1`, TypeScript `~6.0.2`, Vite `8.4.0`, Zustand `5.1.0`, `idb` `8.0.0`, Zod `4.6.7`, Vitest `5.1.2`, React Testing Library `16.3.3`, Playwright `1.65.1`, ESLint `9` + `typescript-eslint` `8`.
+  - Pure domain layer (`app/src/domain/`): `types.ts`, `affirmations.ts` (5 preserved curated sets), `calendar.ts` (local date math, streaks, Monday-first calendar distinguishing plant/practice/missed/open), `garden.ts` (0–7 / 8–20 / 21–30 tiers, deterministic 30 slots, thirsty calculation), `ritual.ts` (5×5 progress, idempotent 1/day completion, guest 1st-plant rule, full-garden free practice, contraction-aware speech matcher), `migration.ts` (Zod-validated v1 `seed-mvp-v1` → v2 migration + safe JSON export/import).
+  - Services & store (`app/src/services/`, `app/src/store/useAppStore.ts`): IndexedDB persistence (`seed-of-affirmation-db`) with `localStorage` fallback and read-only one-time migration from `seed-mvp-v1`; Web Speech & TTS adapter interfaces; minimal hash/History API router; `document.visibilitychange` ambient animation pause; foreground reminder check.
+  - Accessible UI & SVG art (`app/src/styles/`, `app/src/components/`, `app/src/features/`): Faithful visual tokens, all 10 screens & 5 focus-trapped modals, memoized SVG layers fixing prototype animation-reset bug, directly tappable plants in the living garden, `44×44px` lighting buttons, WCAG AA contrast refinements (`.rep`, empty `.slot`, `--muted`), non-color calendar indicators, and strictly dev-only simulation tools (`import.meta.env.DEV`, absent in production `dist/`).
+- **Tests & Checks Actually Performed:**
+  - `npm run lint` (`eslint .`): **Passed** (0 errors, 0 warnings).
+  - `npm run typecheck` (`tsc -b --noEmit`): **Passed** (0 errors).
+  - `npm run test` (`vitest run`): **Passed** — 5 test files, 15/15 unit & React Testing Library integration tests passing (6.60s).
+  - `npm run build` (`tsc -b && vite build`): **Passed** (415ms; `dist/assets/index-*.css` 4.03 kB gzip, `dist/assets/index-*.js` 113.29 kB gzip).
+  - `npm audit`: **0 vulnerabilities** (upgraded `zod` to `4.6.7` to resolve `GHSA-mrhx-c7xc-m3w5`).
+  - `npm run test:e2e` (Playwright Chromium `v159.0.8154.6`): **Passed** — 2/2 E2E journeys passing (5.3s production preview verifying dev tools absent, guest 25-rep ritual, real reload draft & plant persistence, tappable garden plant; 7.3s dev server verifying 30-plant garden, night mode, separate calendar & 30-slot collection, simulated expansion preserving Garden 01, and zero horizontal overflow at `1440px`, `768px`, `390px`, `320px`).
+- **Screenshots Captured & Visually Reviewed (`docs/screenshots/phase-02/`):**
+  - Desktop (`1440×900`): `desktop-welcome.png`, `desktop-ritual.png`, `desktop-garden-30-day.png`, `desktop-garden-30-night.png`, `desktop-growth-30.png`, `desktop-profile.png`, `desktop-expand.png`
+  - Tablet (`768×1024`): `tablet-768-garden.png`
+  - Mobile (`390×844` & `320×568`): `mobile-390-garden.png`, `mobile-390-growth.png`, `mobile-390-profile.png`, `mobile-390-ritual.png`, `mobile-320-garden.png`
+- **Known Minor Notes / Remaining Blockers (Not Blocking Phase 02):**
+  - On narrow `320px` width (`mobile-320-garden.png`), the `.scene-label` pill slightly meets the left edge of the `44px` Morning button; easy polish for Phase 03.
+  - Real live microphone recognition, background push notifications, Firebase cloud sync, and live payments are intentionally deferred to Phases 03–08 (not claimed verified here).
+  - On Windows inside the sandbox, Playwright's child Vite `webServer` processes can linger after test completion; tests themselves pass cleanly in ~12s.
+- **Next Recommended Phase:** Review Phase 02 screenshots & changes, then approve **Phase 03 (`prompts/03_VOICE_MOTION.md`)**.

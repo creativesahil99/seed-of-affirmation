@@ -1,0 +1,122 @@
+import type { ReactNode } from 'react';
+import { formatDisplayDate, getEffectiveDate } from '../domain/calendar';
+import type { AppView } from '../domain/types';
+import { useAppStore } from '../store/useAppStore';
+import { Icon, type IconName } from './Icons';
+import { Logo } from './Logo';
+
+interface NavItem {
+  view: AppView;
+  desktopLabel: string;
+  mobileLabel: string;
+  icon: IconName;
+}
+
+const NAV_ITEMS: readonly NavItem[] = [
+  { view: 'garden', desktopLabel: 'My garden', mobileLabel: 'Garden', icon: 'garden' },
+  { view: 'ritual', desktopLabel: 'Affirmations', mobileLabel: 'Speak', icon: 'mic' },
+  { view: 'growth', desktopLabel: 'My growth', mobileLabel: 'Growth', icon: 'calendar' },
+  { view: 'profile', desktopLabel: 'My space', mobileLabel: 'Me', icon: 'user' },
+];
+
+function isNavActive(currentView: AppView, itemView: AppView): boolean {
+  if (currentView === itemView) return true;
+  if (
+    itemView === 'ritual' &&
+    (currentView === 'intention' || currentView === 'bloom' || currentView === 'planting')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function AppShell({
+  children,
+  footer,
+}: {
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const view = useAppStore((s) => s.view);
+  const lighting = useAppStore((s) => s.data.lighting);
+  const offset = useAppStore((s) => s.data.offset);
+  const navigate = useAppStore((s) => s.navigate);
+  const beginRitual = useAppStore((s) => s.beginRitual);
+
+  const effectiveDate = getEffectiveDate(import.meta.env.DEV ? offset : 0, 0);
+  const dateLabel = formatDisplayDate(effectiveDate);
+
+  const handleNavClick = (target: AppView) => {
+    if (target === 'ritual') {
+      beginRitual(false);
+    } else {
+      navigate(target);
+    }
+  };
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <Logo />
+        <nav className="nav" aria-label="Main navigation">
+          {NAV_ITEMS.map((item) => {
+            const active = isNavActive(view, item.view);
+            return (
+              <button
+                key={item.view}
+                type="button"
+                className={active ? 'active' : undefined}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => handleNavClick(item.view)}
+              >
+                <Icon name={item.icon} />
+                <span>{item.desktopLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="side-note">
+          <b>Small steps count.</b>
+          <br />
+          Growth is not a race.
+          <br />
+          <br />
+          Seed of Affirmation
+        </div>
+      </aside>
+
+      <main className="main">
+        <header className="topbar">
+          <div className="mobile-logo">
+            <Logo />
+          </div>
+          <span className="desktop-crumb small">A space for your own pace.</span>
+          <span className="tag">
+            <Icon name={lighting === 'night' ? 'moon' : 'sun'} /> {dateLabel}
+          </span>
+        </header>
+
+        {children}
+        {footer}
+      </main>
+
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        {NAV_ITEMS.map((item) => {
+          const active = isNavActive(view, item.view);
+          return (
+            <button
+              key={item.view}
+              type="button"
+              className={active ? 'active' : undefined}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => handleNavClick(item.view)}
+            >
+              <Icon name={item.icon} />
+              <span>{item.mobileLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

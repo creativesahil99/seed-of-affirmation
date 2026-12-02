@@ -1,0 +1,597 @@
+import { create } from 'zustand';
+import {
+  formatLocalDateKey,
+  getEffectiveDate,
+  getEffectiveDateKey,
+} from '../domain/calendar';
+import {
+  clampLandIndex,
+  GARDEN_CAPACITY_PER_LAND,
+} from '../domain/garden';
+import {
+  createFreshState,
+  parseImportJsonString,
+  serializeStateExport,
+} from '../domain/migration';
+import {
+  completeRitualSession,
+  getRitualQuote,
+  isGardenFull,
+  isTodayComplete,
+  matchSpokenAffirmation,
+  requiresAccountForNextCollectible,
+  TOTAL_REPETITIONS,
+} from '../domain/ritual';
+import type {
+  ActiveModal,
+  AppStateV2,
+  AppView,
+  IntentionKey,
+  LightingMode,
+  PlantRecord,
+} from '../domain/types';
+import {
+  parseViewFromLocation,
+  syncLocationToView,
+} from '../services/navigation/router';
+import {
+  createWebSpeechAdapter,
+  createWebTtsAdapter,
+} from '../services/speech/speechAdapter';
+import {
+  loadPersistedState,
+  savePersistedState,
+} from '../services/storage/persistence';
+
+const speechAdapter = createWebSpeechAdapter();
+const ttsAdapter = createWebTtsAdapter();
+
+let plantingTimerId: ReturnType<typeof setTimeout> | null = null;
+let waterTimerId: ReturnType<typeof setTimeout> | null = null;
+let toastTimerId: ReturnType<typeof setTimeout> | null = null;
+
+function clearTransientTimers(): void {
+  if (plantingTimerId) {
+    clearTimeout(plantingTimerId);
+    plantingTimerId = null;
+  }
+  if (waterTimerId) {
+    clearTimeout(waterTimerId);
+    waterTimerId = null;
+  }
+}
+
+export interface AppStore {
+  hydrated: boolean;
+  data: AppStateV2;
+  view: AppView;
+  modal: ActiveModal;
+  toastMessage: string | null;
+  speechStatus: string;
+  listening: boolean;
+  monthShift: number;
+  waterAnimation: boolean;
+  pendingPractice: boolean;
+  pageHidden: boolean;
+  lastReminderDay: string;
+
+  hydrate: () => Promise<void>;
+  setPageHidden: (hidden: boolean) => void;
+  navigate: (view: AppView, options?: { replace?: boolean }) => void;
+  syncFromPopState: () => void;
+  openModal: (modal: ActiveModal) => void;
+  closeModal: () => void;
+  showToast: (message: string) => void;
+
+  // Ritual flow
+  beginRitual: (practiceOnly?: boolean) => void;
+  selectIntention: (intention: IntentionKey) => void;
+  startRitualDraft: () => void;
+  pauseRitual: () => void;
+  countRepetition: () => void;
+  toggleMic: () => void;
+  stopMic: () => void;
+  hearAffirmation: () => void;
+  triggerPlanting: () => void;
+  finishPlanting: () => void;
+
+  // Garden & Growth
+  setLighting: (mode: LightingMode) => void;
+  toggleLighting: () => void;
+  toggleMotion: () => void;
+  waterGarden: () => void;
+  shiftLand: (delta: number) => void;
+  shiftMonth: (delta: number) => void;
+  unlockSimulatedExpansion: () => void;
+
+  // Profile, Reminders & Backup
+  saveLocalProfile: (rawName: string) => boolean;
+  saveReminder: (time: string) => void;
+  removeReminder: () => void;
+  checkForegroundReminder: () => void;
+  exportProgressJson: () => string;
+  importProgressJson: (jsonText: string) => { ok: boolean; message: string };
+  resetAllProgress: () => void;
+
+  // Dev-only helpers (guarded by import.meta.env.DEV at call sites & inside methods)
+  devShiftDay: (deltaDays: number) => void;
+  devLoadFullGarden: () => void;
+}
+
+const IS_DEV = import.meta.env.DEV;
+
+function effectiveOffset(data: AppStateV2): number {
+  return IS_DEV ? data.offset : 0;
+}
+
+function getTodayKey(data: AppStateV2): string {
+  return getEffectiveDateKey(effectiveOffset(data), 0);
+}
+
+export const useAppStore = create<AppStore>((set, get) => {
+  const persistState = (nextData: AppStateV2) => {
+    void savePersistedState(nextData).then((res) => {
+      if (!res.ok && res.warning) {
+        get().showToast(res.warning);
+      }
+    });
+  };
+
+  return {
+    hydrated: false,
+    data: createFreshState(),
+    view: 'welcome',
+    modal: null,
+    toastMessage: null,
+    speechStatus: '',
+    listening: false,
+    monthShift: 0,
+    waterAnimation: false,
+    pendingPractice: false,
+    pageHidden: false,
+    lastReminderDay: '',
+
+    hydrate: async () => {
+      const result = await loadPersistedState(IS_DEV);
+      const urlView = parseViewFromLocation();
+      const defaultView: AppView = result.state.started ? 'garden' : 'welcome';
+      let initialView: AppView = urlView ?? defaultView;
+
+      // Prevent landing on transient ritual screens without a matching active draft
+      const todayKey = getTodayKey(result.state);
+      if (
+        (initialView === 'ritual' || initialView === 'bloom' || initialView === 'planting') &&
+        result.state.draft?.day !== todayKey
+      ) {
+        initialView = defaultView;
+      }
+
+      syncLocationToView(initialView, true);
+      set({
+        hydrated: true,
+        data: result.state,
+        view: initialView,
+      });
+
+      if (result.migratedFromLegacy) {
+        get().showToast('Your existing local garden was preserved and migrated.');
+      } else if (result.storageWarning) {
+        get().showToast(result.storageWarning);
+      }
+    },
+
+    setPageHidden: (hidden) => set({ pageHidden: hidden }),
+
+    navigate: (targetView, options) => {
+      get().stopMic();
+      ttsAdapter.cancel();
+      if (plantingTimerId) {
+        clearTimeout(plantingTimerId);
+        plantingTimerId = null;
+      }
+      syncLocationToView(targetView, options?.replace ?? false);
+      set({ view: targetView, speechStatus: '' });
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        });
+      }
+    },
+
+    syncFromPopState: () => {
+      const urlView = parseViewFromLocation();
+      if (!urlView) return;
+      const { data } = get();
+      const todayKey = getTodayKey(data);
+      if (
+        (urlView === 'ritual' || urlView === 'bloom' || urlView === 'planting') &&
+        data.draft?.day !== todayKey
+      ) {
+        const fallback: AppView = data.started ? 'garden' : 'welcome';
+        syncLocationToView(fallback, true);
+        set({ view: fallback });
+        return;
+      }
+      get().stopMic();
+      ttsAdapter.cancel();
+      set({ view: urlView, speechStatus: '' });
+    },
+
+    openModal: (modal) => set({ modal }),
+    closeModal: () => set({ modal: null }),
+
+    showToast: (message) => {
+      set({ toastMessage: message });
+      if (toastTimerId) clearTimeout(toastTimerId);
+      toastTimerId = setTimeout(() => {
+        set({ toastMessage: null });
+        toastTimerId = null;
+      }, 3800);
+    },
+
+    beginRitual: (practiceOnly = false) => {
+      const { data, navigate, showToast, openModal } = get();
+      const todayKey = getTodayKey(data);
+
+      if (data.draft?.day === todayKey && !practiceOnly) {
+        navigate(data.draft.n >= TOTAL_REPETITIONS ? 'bloom' : 'ritual');
+        return;
+      }
+      if (isTodayComplete(data, todayKey) && !practiceOnly) {
+        navigate('garden');
+        showToast('Today’s ritual is complete.');
+        return;
+      }
+      if (requiresAccountForNextCollectible(data) && !practiceOnly) {
+        openModal({ type: 'account' });
+        return;
+      }
+
+      const nextData: AppStateV2 = {
+        ...data,
+        draft: null,
+        started: true,
+      };
+      set({ data: nextData, pendingPractice: practiceOnly });
+      persistState(nextData);
+      navigate('intention');
+    },
+
+    selectIntention: (intention) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, intention };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    startRitualDraft: () => {
+      const { data, pendingPractice, navigate } = get();
+      const todayKey = getTodayKey(data);
+      const nextData: AppStateV2 = {
+        ...data,
+        draft: {
+          day: todayKey,
+          n: 0,
+          intention: data.intention,
+          practice: pendingPractice || isTodayComplete(data, todayKey),
+        },
+      };
+      set({ data: nextData, pendingPractice: false });
+      persistState(nextData);
+      navigate('ritual');
+    },
+
+    pauseRitual: () => {
+      get().navigate('garden');
+    },
+
+    countRepetition: () => {
+      const { view, data, navigate, showToast, stopMic } = get();
+      const todayKey = getTodayKey(data);
+      if (view !== 'ritual' || !data.draft || data.draft.day !== todayKey) return;
+
+      stopMic();
+      const nextCount = Math.min(TOTAL_REPETITIONS, data.draft.n + 1);
+      const nextData: AppStateV2 = {
+        ...data,
+        draft: { ...data.draft, n: nextCount },
+      };
+      set({ data: nextData, speechStatus: '' });
+      persistState(nextData);
+
+      if (nextCount === TOTAL_REPETITIONS) {
+        navigate('bloom');
+      } else if (nextCount % 5 === 0) {
+        showToast('A little more growth. Beautiful.');
+      }
+    },
+
+    stopMic: () => {
+      speechAdapter.stop();
+      set({ listening: false });
+    },
+
+    toggleMic: () => {
+      const { listening, stopMic, data, countRepetition } = get();
+      if (listening) {
+        stopMic();
+        set({ speechStatus: 'Listening stopped.' });
+        return;
+      }
+      if (!speechAdapter.isSupported()) {
+        set({ speechStatus: 'Voice recognition isn’t available here. Use Count repetition.' });
+        return;
+      }
+
+      ttsAdapter.cancel();
+      const draft = data.draft;
+      if (!draft) return;
+
+      const expectedQuote = getRitualQuote(draft.intention, draft.n);
+      const started = speechAdapter.start({
+        onTranscripts: (transcripts) => {
+          if (get().view !== 'ritual') return;
+          if (matchSpokenAffirmation(expectedQuote, transcripts)) {
+            countRepetition();
+          } else {
+            set({
+              listening: false,
+              speechStatus: 'We didn’t quite catch that. Try again, or count manually.',
+            });
+          }
+        },
+        onError: () => {
+          set({
+            listening: false,
+            speechStatus: 'Microphone or recognition unavailable. Manual counting still works.',
+          });
+        },
+        onEnd: () => {
+          if (get().listening) {
+            set({
+              listening: false,
+              speechStatus: 'Tap to speak the next repetition.',
+            });
+          }
+        },
+      });
+
+      if (started) {
+        set({ listening: true, speechStatus: 'Listening…' });
+      } else {
+        set({
+          listening: false,
+          speechStatus: 'Voice recognition could not start. Try manual mode.',
+        });
+      }
+    },
+
+    hearAffirmation: () => {
+      const { stopMic, data, showToast } = get();
+      stopMic();
+      if (!data.draft) return;
+      const quote = getRitualQuote(data.draft.intention, data.draft.n);
+      if (ttsAdapter.speak(quote)) {
+        set({ speechStatus: 'Listen, then repeat in your own voice.' });
+      } else {
+        showToast('Audio playback is unavailable.');
+      }
+    },
+
+    triggerPlanting: () => {
+      const { data, finishPlanting, navigate } = get();
+      if (data.draft?.practice || isGardenFull(data)) {
+        finishPlanting();
+        return;
+      }
+      navigate('planting');
+      const delayMs = data.motion ? 2600 : 900;
+      plantingTimerId = setTimeout(() => {
+        plantingTimerId = null;
+        get().finishPlanting();
+      }, delayMs);
+    },
+
+    finishPlanting: () => {
+      const { data, navigate } = get();
+      if (plantingTimerId) {
+        clearTimeout(plantingTimerId);
+        plantingTimerId = null;
+      }
+      const todayKey = getTodayKey(data);
+      if (!data.draft || data.draft.n !== TOTAL_REPETITIONS || data.draft.day !== todayKey) {
+        navigate('garden');
+        return;
+      }
+      const { nextState } = completeRitualSession(data, todayKey);
+      set({ data: nextState });
+      persistState(nextState);
+      navigate('celebrate');
+    },
+
+    setLighting: (mode: LightingMode) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, lighting: mode };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    toggleLighting: () => {
+      const { data, setLighting } = get();
+      setLighting(data.lighting === 'morning' ? 'night' : 'morning');
+    },
+
+    toggleMotion: () => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, motion: !data.motion };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    waterGarden: () => {
+      const { data, showToast } = get();
+      const todayKey = getTodayKey(data);
+      const nextData: AppStateV2 = { ...data, watered: todayKey };
+      set({ data: nextData, waterAnimation: true });
+      persistState(nextData);
+      showToast('Your garden is refreshed.');
+
+      if (waterTimerId) clearTimeout(waterTimerId);
+      waterTimerId = setTimeout(() => {
+        set({ waterAnimation: false });
+        waterTimerId = null;
+      }, 1500);
+    },
+
+    shiftLand: (delta) => {
+      const { data } = get();
+      const nextLand = clampLandIndex(data.land + delta, data.capacity);
+      const nextData: AppStateV2 = { ...data, land: nextLand };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    shiftMonth: (delta) => set((s) => ({ monthShift: s.monthShift + delta })),
+
+    unlockSimulatedExpansion: () => {
+      const { data, navigate, showToast } = get();
+      if (!isGardenFull(data)) return;
+      const nextCapacity = data.capacity + GARDEN_CAPACITY_PER_LAND;
+      const nextLand = nextCapacity / GARDEN_CAPACITY_PER_LAND - 1;
+      const nextData: AppStateV2 = {
+        ...data,
+        capacity: nextCapacity,
+        land: nextLand,
+      };
+      set({ data: nextData });
+      persistState(nextData);
+      navigate('garden');
+      showToast('New land unlocked. No money was charged.');
+    },
+
+    saveLocalProfile: (rawName) => {
+      const trimmed = rawName.trim().slice(0, 40);
+      if (!trimmed) {
+        get().showToast('Please enter a name.');
+        return false;
+      }
+      const { data, navigate } = get();
+      const nextData: AppStateV2 = {
+        ...data,
+        profile: { name: trimmed },
+      };
+      set({ data: nextData, modal: { type: 'reminder' } });
+      persistState(nextData);
+      navigate('garden');
+      return true;
+    },
+
+    saveReminder: (time) => {
+      const { data, showToast } = get();
+      const nextData: AppStateV2 = { ...data, reminder: time };
+      set({ data: nextData });
+      persistState(nextData);
+      showToast('Reminder preference saved.');
+    },
+
+    removeReminder: () => {
+      const { data, showToast } = get();
+      const nextData: AppStateV2 = { ...data, reminder: '' };
+      set({ data: nextData });
+      persistState(nextData);
+      showToast('Reminder removed.');
+    },
+
+    checkForegroundReminder: () => {
+      const { data, lastReminderDay, showToast } = get();
+      const todayKey = getTodayKey(data);
+      if (!data.reminder || isTodayComplete(data, todayKey)) return;
+      const now = new Date();
+      const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`;
+      if (currentHHMM >= data.reminder && lastReminderDay !== todayKey) {
+        set({ lastReminderDay: todayKey });
+        showToast('Your little moment is here. Ready to nurture a seed?');
+      }
+    },
+
+    exportProgressJson: () => serializeStateExport(get().data),
+
+    importProgressJson: (jsonText) => {
+      const result = parseImportJsonString(jsonText, { allowDevOffset: IS_DEV });
+      if (!result.ok) {
+        get().showToast(result.error);
+        return { ok: false, message: result.error };
+      }
+      clearTransientTimers();
+      set({ data: result.state, modal: null });
+      persistState(result.state);
+      get().navigate(result.state.started ? 'garden' : 'welcome');
+      const msg =
+        result.sourceVersion === 1
+          ? 'Imported and migrated prototype progress safely.'
+          : 'Garden backup imported safely.';
+      get().showToast(msg);
+      return { ok: true, message: msg };
+    },
+
+    resetAllProgress: () => {
+      clearTransientTimers();
+      const fresh = createFreshState();
+      set({ data: fresh, modal: null, monthShift: 0, waterAnimation: false });
+      persistState(fresh);
+      get().navigate('welcome');
+    },
+
+    devShiftDay: (deltaDays) => {
+      if (!IS_DEV) return;
+      const { data, navigate } = get();
+      const nextData: AppStateV2 = {
+        ...data,
+        offset: data.offset + deltaDays,
+        draft: null,
+        started: true,
+      };
+      set({ data: nextData });
+      persistState(nextData);
+      navigate('garden');
+    },
+
+    devLoadFullGarden: () => {
+      if (!IS_DEV) return;
+      clearTransientTimers();
+      const fresh = createFreshState();
+      const sessions: AppStateV2['sessions'] = {};
+      const plants: PlantRecord[] = [];
+      for (let i = 29; i >= 0; i -= 1) {
+        const dKey = formatLocalDateKey(getEffectiveDate(0, -i));
+        const id = `p-${dKey}`;
+        sessions[dKey] = {
+          intention: 'Self-love',
+          plant: id,
+          reps: TOTAL_REPETITIONS,
+          timezone: fresh.timezone,
+        };
+        plants.push({
+          id,
+          date: dKey,
+          species: 29 - i,
+          intention: 'Self-love',
+        });
+      }
+      const nextData: AppStateV2 = {
+        ...fresh,
+        started: true,
+        profile: { name: 'Garden keeper' },
+        sessions,
+        plants,
+        watered: formatLocalDateKey(getEffectiveDate(0, 0)),
+      };
+      set({ data: nextData, modal: null, monthShift: 0 });
+      persistState(nextData);
+      get().navigate('garden');
+    },
+  };
+});
