@@ -8,9 +8,16 @@ interface TreeProps {
   y: number;
   scale?: number;
   delaySeconds?: number;
+  durationSeconds?: number;
 }
 
-function TreeSvg({ x, y, scale = 1, delaySeconds = 0 }: TreeProps) {
+function TreeSvg({
+  x,
+  y,
+  scale = 1,
+  delaySeconds = 0,
+  durationSeconds = 6.2,
+}: TreeProps) {
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
       <ellipse rx="38" ry="8" fill="#427a3c" opacity="0.12" />
@@ -21,7 +28,13 @@ function TreeSvg({ x, y, scale = 1, delaySeconds = 0 }: TreeProps) {
         strokeWidth="7"
         strokeLinecap="round"
       />
-      <g className="sway" style={{ animationDelay: `-${delaySeconds}s` }}>
+      <g
+        className="sway"
+        style={{
+          animationDelay: `-${delaySeconds}s`,
+          animationDuration: `${durationSeconds}s`,
+        }}
+      >
         <circle cx="-27" cy="-78" r="29" fill="#529954" />
         <circle cx="24" cy="-85" r="35" fill="#438e51" />
         <circle cx="-4" cy="-110" r="40" fill="#77b861" />
@@ -43,7 +56,9 @@ const FENCE_POSTS = Array.from({ length: 8 }, (_, i) => ({
 }));
 
 export interface GardenIllustrationProps {
-  plants: ReadonlyArray<Pick<PlantRecord, 'species'> & Partial<Pick<PlantRecord, 'id' | 'date' | 'intention'>>>;
+  plants: ReadonlyArray<
+    Pick<PlantRecord, 'species'> & Partial<Pick<PlantRecord, 'id' | 'date' | 'intention'>>
+  >;
   night?: boolean;
   thirsty?: boolean;
   planting?: boolean;
@@ -102,10 +117,28 @@ export const GardenIllustration = memo(function GardenIllustration({
         <>
           <path d="M367 30A34 34 0 1 0 394 85A36 36 0 0 1 367 30" fill="#fff1bd" />
           <g fill="#fff7d9">
-            <circle cx="100" cy="45" r="2" />
-            <circle cx="520" cy="70" r="2" />
-            <circle cx="620" cy="32" r="2.5" />
-            <circle cx="210" cy="110" r="1.8" />
+            <circle className="star-twinkle" cx="100" cy="45" r="2" />
+            <circle
+              className="star-twinkle"
+              style={{ animationDelay: '-1.3s' }}
+              cx="520"
+              cy="70"
+              r="2"
+            />
+            <circle
+              className="star-twinkle"
+              style={{ animationDelay: '-2.6s' }}
+              cx="620"
+              cy="32"
+              r="2.5"
+            />
+            <circle
+              className="star-twinkle"
+              style={{ animationDelay: '-0.8s' }}
+              cx="210"
+              cy="110"
+              r="1.8"
+            />
           </g>
         </>
       ) : (
@@ -115,14 +148,19 @@ export const GardenIllustration = memo(function GardenIllustration({
         </>
       )}
 
-      {/* Drifting clouds */}
-      <g className="cloud" fill="#fff" opacity="0.83">
+      {/* Drifting clouds on independent asynchronous cycles */}
+      <g className="cloud" style={{ animationDuration: '22s' }} fill="#fff" opacity="0.83">
         <ellipse cx="108" cy="63" rx="58" ry="16" />
         <circle cx="85" cy="52" r="23" />
         <circle cx="116" cy="39" r="31" />
         <circle cx="147" cy="55" r="21" />
       </g>
-      <g className="cloud" style={{ animationDelay: '-10s' }} fill="#fff" opacity="0.84">
+      <g
+        className="cloud"
+        style={{ animationDuration: '29s', animationDelay: '-11s' }}
+        fill="#fff"
+        opacity="0.84"
+      >
         <ellipse cx="570" cy="89" rx="58" ry="15" />
         <circle cx="544" cy="77" r="24" />
         <circle cx="575" cy="64" r="30" />
@@ -156,15 +194,15 @@ export const GardenIllustration = memo(function GardenIllustration({
               <path key={idx} d={`M${post.x} ${post.y}v34`} strokeWidth="6" />
             ))}
           </g>
-          <TreeSvg x={642} y={275} scale={1.55} delaySeconds={2} />
+          <TreeSvg x={642} y={275} scale={1.55} delaySeconds={2} durationSeconds={6.8} />
         </>
       ) : null}
 
       {/* Progressive scenery: 21-30 plants (additional trees) */}
       {mature ? (
         <>
-          <TreeSvg x={65} y={265} scale={1.05} delaySeconds={1} />
-          <TreeSvg x={504} y={251} scale={0.63} delaySeconds={3} />
+          <TreeSvg x={65} y={265} scale={1.05} delaySeconds={1.1} durationSeconds={5.7} />
+          <TreeSvg x={504} y={251} scale={0.63} delaySeconds={3.4} durationSeconds={7.3} />
         </>
       ) : null}
 
@@ -200,7 +238,7 @@ export const GardenIllustration = memo(function GardenIllustration({
         );
       })}
 
-      {/* Mature wildlife (daylight only) */}
+      {/* Mature wildlife (daylight only): butterflies, gentle bee, and birds */}
       {mature && !night ? (
         <>
           <g transform="translate(150 200)">
@@ -213,7 +251,7 @@ export const GardenIllustration = memo(function GardenIllustration({
             </g>
           </g>
           <g transform="translate(430 207)">
-            <g className="flutter" style={{ animationDelay: '-4s' }}>
+            <g className="flutter" style={{ animationDelay: '-4s', animationDuration: '11s' }}>
               <g className="wing" fill="#e5b54d">
                 <ellipse cx="-7" cy="-4" rx="8" ry="11" />
                 <ellipse cx="7" cy="-4" rx="8" ry="11" />
@@ -221,7 +259,22 @@ export const GardenIllustration = memo(function GardenIllustration({
               <path d="M0 -8V7" stroke="#785b62" strokeWidth="2" />
             </g>
           </g>
-          <g className="cloud" stroke="#477c9b" strokeWidth="3" fill="none" strokeLinecap="round">
+          {/* Gentle bumblebee */}
+          <g transform="translate(295 232)">
+            <g className="bee-flight">
+              <ellipse className="wing" cx="-2" cy="-7" rx="5" ry="3.5" fill="#ffffff" opacity="0.85" />
+              <ellipse cx="0" cy="0" rx="7" ry="5" fill="#ffda59" />
+              <path d="M-2 -4.5v9M2 -4.5v9" stroke="#20372e" strokeWidth="2" />
+            </g>
+          </g>
+          <g
+            className="cloud"
+            style={{ animationDuration: '18s' }}
+            stroke="#477c9b"
+            strokeWidth="3"
+            fill="none"
+            strokeLinecap="round"
+          >
             <path d="M220 110q8 -8 16 0q8 -8 16 0M254 100q6 -6 12 0q6 -6 12 0" />
           </g>
         </>
@@ -230,28 +283,61 @@ export const GardenIllustration = memo(function GardenIllustration({
       {/* Gentle wind lines */}
       <g stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round">
         <path className="wind" d="M-20 190Q100 170 180 187T400 183" />
-        <path className="wind" style={{ animationDelay: '-3s' }} d="M240 308Q330 289 420 305T725 298" />
+        <path
+          className="wind"
+          style={{ animationDelay: '-3s', animationDuration: '7.4s' }}
+          d="M240 308Q330 289 420 305T725 298"
+        />
       </g>
 
-      {/* Planting transplant overlay */}
+      {/* Improved planting transplant overlay: root ball + blue hand + release + settle water */}
       {planting ? (
         <>
-          <ellipse cx={targetSlot.x} cy={targetSlot.y} rx="23" ry="6" fill="#93754b" />
+          <ellipse cx={targetSlot.x} cy={targetSlot.y + 1} rx="25" ry="7" fill="#8b6d43" />
+          <ellipse cx={targetSlot.x} cy={targetSlot.y} rx="18" ry="5" fill="#5e462a" opacity="0.6" />
           <g className="plant-in">
-            <ellipse cx={targetSlot.x} cy={targetSlot.y} rx="12" ry="6" fill="#795e40" />
-            <FlowerGroup
-              x={targetSlot.x}
-              y={targetSlot.y}
-              scale={targetSlot.scale}
-              speciesIndex={plantingSpeciesIndex}
-              thirsty={false}
-              animate={false}
-            />
+            <g className="plant-settle">
+              {/* Root ball & organic roots */}
+              <ellipse cx={targetSlot.x} cy={targetSlot.y + 1} rx="12" ry="6" fill="#795e40" />
+              <path
+                d={`M${targetSlot.x - 5} ${targetSlot.y + 4}q-3 7 -7 10M${targetSlot.x} ${targetSlot.y + 5}v11M${targetSlot.x + 5} ${targetSlot.y + 4}q3 7 7 9`}
+                stroke="#b8986b"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                fill="none"
+              />
+              <FlowerGroup
+                x={targetSlot.x}
+                y={targetSlot.y}
+                scale={targetSlot.scale}
+                speciesIndex={plantingSpeciesIndex}
+                thirsty={false}
+                animate={false}
+              />
+            </g>
           </g>
           <g transform={`translate(${targetSlot.x - 350} ${targetSlot.y - 340})`}>
             <g className="hand-in" fill="#2058e8">
               <path d="M700 228L517 224L435 192Q413 183 401 198L370 236Q364 246 372 253Q381 260 391 250L411 228V273Q411 285 424 285Q438 285 438 270Q452 280 462 267Q479 277 488 259L700 273Z" />
             </g>
+          </g>
+          {/* Gentle settling droplets right as the hand releases */}
+          <g fill="#438ce3" aria-hidden="true">
+            <path
+              className="settle-drop"
+              style={{ animationDelay: '1.65s' }}
+              d={`M${targetSlot.x - 16} ${targetSlot.y - 44}q-5 8 0 11q5 -3 0 -11Z`}
+            />
+            <path
+              className="settle-drop"
+              style={{ animationDelay: '1.78s' }}
+              d={`M${targetSlot.x + 2} ${targetSlot.y - 52}q-5 8 0 11q5 -3 0 -11Z`}
+            />
+            <path
+              className="settle-drop"
+              style={{ animationDelay: '1.9s' }}
+              d={`M${targetSlot.x + 17} ${targetSlot.y - 42}q-5 8 0 11q5 -3 0 -11Z`}
+            />
           </g>
         </>
       ) : null}

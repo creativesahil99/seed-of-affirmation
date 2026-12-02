@@ -56,6 +56,7 @@ export interface AppStateV2 {
   watered: string | null;
   reminder: string;
   motion: boolean;
+  sound: boolean;
   lighting: LightingMode;
   land: number;
   draft: RitualDraft | null;

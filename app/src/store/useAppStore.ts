@@ -30,6 +30,7 @@ import type {
   LightingMode,
   PlantRecord,
 } from '../domain/types';
+import { createWebSoundAdapter, type SoundAdapter } from '../services/audio/soundAdapter';
 import {
   parseViewFromLocation,
   syncLocationToView,
@@ -37,18 +38,55 @@ import {
 import {
   createWebSpeechAdapter,
   createWebTtsAdapter,
+  getFriendlySpeechErrorMessage,
+  type SpeechRecognitionAdapter,
+  type TtsAdapter,
+  type VoiceMachineState,
 } from '../services/speech/speechAdapter';
 import {
   loadPersistedState,
   savePersistedState,
 } from '../services/storage/persistence';
 
-const speechAdapter = createWebSpeechAdapter();
-const ttsAdapter = createWebTtsAdapter();
+let speechAdapter: SpeechRecognitionAdapter = createWebSpeechAdapter();
+let ttsAdapter: TtsAdapter = createWebTtsAdapter();
+let soundAdapter: SoundAdapter = createWebSoundAdapter();
+
+/**
+ * Allows Phase 03 tests and future Capacitor native shells (Phases 06-07)
+ * to inject platform-specific or simulated adapters cleanly.
+ */
+export function configureMediaAdapters(adapters: {
+  speech?: SpeechRecognitionAdapter;
+  tts?: TtsAdapter;
+  sound?: SoundAdapter;
+}): void {
+  speechAdapter.stop();
+  ttsAdapter.cancel();
+  if (adapters.speech) speechAdapter = adapters.speech;
+  if (adapters.tts) ttsAdapter = adapters.tts;
+  if (adapters.sound) soundAdapter = adapters.sound;
+}
+
+export function resetMediaAdaptersToWeb(): void {
+  configureMediaAdapters({
+    speech: createWebSpeechAdapter(),
+    tts: createWebTtsAdapter(),
+    sound: createWebSoundAdapter(),
+  });
+}
 
 let plantingTimerId: ReturnType<typeof setTimeout> | null = null;
 let waterTimerId: ReturnType<typeof setTimeout> | null = null;
 let toastTimerId: ReturnType<typeof setTimeout> | null = null;
+let micStartTimerId: ReturnType<typeof setTimeout> | null = null;
+
+// Anti-self-count and utterance deduplication guards
+let ttsGuardUntilMs = 0;
+let lastAcceptedSpeechResultId = '';
+let lastAcceptedSpeechAtMs = 0;
+const SPEECH_DEDUPE_COOLDOWN_MS = 450;
+const TTS_QUIESCENCE_MS = 250;
 
 function clearTransientTimers(): void {
   if (plantingTimerId) {
@@ -59,6 +97,10 @@ function clearTransientTimers(): void {
     clearTimeout(waterTimerId);
     waterTimerId = null;
   }
+  if (micStartTimerId) {
+    clearTimeout(micStartTimerId);
+    micStartTimerId = null;
+  }
 }
 
 export interface AppStore {
@@ -67,8 +109,11 @@ export interface AppStore {
   view: AppView;
   modal: ActiveModal;
   toastMessage: string | null;
+  voiceState: VoiceMachineState;
   speechStatus: string;
   listening: boolean;
+  speakingTts: boolean;
+  repPulse: number;
   monthShift: number;
   waterAnimation: boolean;
   pendingPractice: boolean;
@@ -92,6 +137,7 @@ export interface AppStore {
   toggleMic: () => void;
   stopMic: () => void;
   hearAffirmation: () => void;
+  stopTts: () => void;
   triggerPlanting: () => void;
   finishPlanting: () => void;
 
@@ -99,6 +145,7 @@ export interface AppStore {
   setLighting: (mode: LightingMode) => void;
   toggleLighting: () => void;
   toggleMotion: () => void;
+  toggleSound: () => void;
   waterGarden: () => void;
   shiftLand: (delta: number) => void;
   shiftMonth: (delta: number) => void;
@@ -137,14 +184,88 @@ export const useAppStore = create<AppStore>((set, get) => {
     });
   };
 
+  const startRecognitionNow = () => {
+    const { data, countRepetition } = get();
+    const draft = data.draft;
+    if (!draft || get().view !== 'ritual') return;
+
+    const expectedQuote = getRitualQuote(draft.intention, draft.n);
+    const started = speechAdapter.start({
+      onResult: (payload) => {
+        if (get().view !== 'ritual') return;
+        // Strict anti-self-count: ignore results if TTS is speaking or within echo quiescence window
+        if (get().speakingTts || ttsAdapter.isSpeaking() || Date.now() < ttsGuardUntilMs) {
+          return;
+        }
+        if (!payload.isFinal) return;
+
+        // Deduplicate rapid/duplicate final browser events for a single utterance
+        const now = Date.now();
+        if (
+          payload.resultId === lastAcceptedSpeechResultId ||
+          now - lastAcceptedSpeechAtMs < SPEECH_DEDUPE_COOLDOWN_MS
+        ) {
+          return;
+        }
+
+        if (matchSpokenAffirmation(expectedQuote, payload.transcripts)) {
+          lastAcceptedSpeechResultId = payload.resultId;
+          lastAcceptedSpeechAtMs = now;
+          countRepetition();
+        } else {
+          set({
+            listening: false,
+            voiceState: 'idle',
+            speechStatus: 'We didn’t quite catch that. Try again, or count manually.',
+          });
+        }
+      },
+      onError: (code) => {
+        const nextVoiceState: VoiceMachineState =
+          code === 'not-allowed' || code === 'service-not-allowed'
+            ? 'permission_denied'
+            : code === 'aborted'
+              ? 'idle'
+              : 'error';
+        set({
+          listening: false,
+          voiceState: nextVoiceState,
+          speechStatus: getFriendlySpeechErrorMessage(code),
+        });
+      },
+      onEnd: () => {
+        if (get().listening) {
+          set({
+            listening: false,
+            voiceState: 'idle',
+            speechStatus: 'Tap to speak the next repetition.',
+          });
+        }
+      },
+    });
+
+    if (started) {
+      set({ listening: true, voiceState: 'listening', speechStatus: 'Listening…' });
+    } else {
+      set({
+        listening: false,
+        voiceState: 'error',
+        speechStatus: 'Voice recognition could not start. Try manual mode.',
+      });
+    }
+  };
+
   return {
     hydrated: false,
     data: createFreshState(),
     view: 'welcome',
     modal: null,
     toastMessage: null,
+    voiceState: 'idle',
     speechStatus: '',
     listening: false,
+    speakingTts: false,
+    repPulse: 0,
     monthShift: 0,
     waterAnimation: false,
     pendingPractice: false,
@@ -157,7 +278,6 @@ export const useAppStore = create<AppStore>((set, get) => {
       const defaultView: AppView = result.state.started ? 'garden' : 'welcome';
       let initialView: AppView = urlView ?? defaultView;
 
-      // Prevent landing on transient ritual screens without a matching active draft
       const todayKey = getTodayKey(result.state);
       if (
         (initialView === 'ritual' || initialView === 'bloom' || initialView === 'planting') &&
@@ -180,17 +300,23 @@ export const useAppStore = create<AppStore>((set, get) => {
       }
     },
 
-    setPageHidden: (hidden) => set({ pageHidden: hidden }),
+    setPageHidden: (hidden) => {
+      set({ pageHidden: hidden });
+      if (hidden) {
+        get().stopMic();
+        get().stopTts();
+      }
+    },
 
     navigate: (targetView, options) => {
       get().stopMic();
-      ttsAdapter.cancel();
+      get().stopTts();
       if (plantingTimerId) {
         clearTimeout(plantingTimerId);
         plantingTimerId = null;
       }
       syncLocationToView(targetView, options?.replace ?? false);
-      set({ view: targetView, speechStatus: '' });
+      set({ view: targetView, speechStatus: '', voiceState: 'idle' });
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
         requestAnimationFrame(() => {
@@ -214,8 +340,8 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       get().stopMic();
-      ttsAdapter.cancel();
-      set({ view: urlView, speechStatus: '' });
+      get().stopTts();
+      set({ view: urlView, speechStatus: '', voiceState: 'idle' });
     },
 
     openModal: (modal) => set({ modal }),
@@ -268,6 +394,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     startRitualDraft: () => {
       const { data, pendingPractice, navigate } = get();
       const todayKey = getTodayKey(data);
+      lastAcceptedSpeechResultId = '';
+      lastAcceptedSpeechAtMs = 0;
       const nextData: AppStateV2 = {
         ...data,
         draft: {
@@ -277,7 +405,7 @@ export const useAppStore = create<AppStore>((set, get) => {
           practice: pendingPractice || isTodayComplete(data, todayKey),
         },
       };
-      set({ data: nextData, pendingPractice: false });
+      set({ data: nextData, pendingPractice: false, repPulse: 0 });
       persistState(nextData);
       navigate('ritual');
     },
@@ -297,83 +425,126 @@ export const useAppStore = create<AppStore>((set, get) => {
         ...data,
         draft: { ...data.draft, n: nextCount },
       };
-      set({ data: nextData, speechStatus: '' });
+      set((s) => ({
+        data: nextData,
+        speechStatus: '',
+        voiceState: 'idle',
+        repPulse: s.repPulse + 1,
+      }));
       persistState(nextData);
 
       if (nextCount === TOTAL_REPETITIONS) {
+        soundAdapter.play('stage-up', nextData.sound);
         navigate('bloom');
       } else if (nextCount % 5 === 0) {
+        soundAdapter.play('stage-up', nextData.sound);
         showToast('A little more growth. Beautiful.');
+      } else {
+        soundAdapter.play('repetition', nextData.sound);
       }
     },
 
     stopMic: () => {
+      if (micStartTimerId) {
+        clearTimeout(micStartTimerId);
+        micStartTimerId = null;
+      }
       speechAdapter.stop();
-      set({ listening: false });
+      set((s) => ({
+        listening: false,
+        voiceState: s.voiceState === 'listening' ? 'idle' : s.voiceState,
+      }));
+    },
+
+    stopTts: () => {
+      const wasSpeaking = get().speakingTts || ttsAdapter.isSpeaking();
+      ttsAdapter.cancel();
+      if (wasSpeaking) {
+        ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
+      }
+      set((s) => ({
+        speakingTts: false,
+        voiceState: s.voiceState === 'speaking_tts' ? 'idle' : s.voiceState,
+      }));
     },
 
     toggleMic: () => {
-      const { listening, stopMic, data, countRepetition } = get();
+      const { listening, speakingTts, stopMic, stopTts } = get();
       if (listening) {
         stopMic();
-        set({ speechStatus: 'Listening stopped.' });
+        set({ speechStatus: 'Listening stopped.', voiceState: 'idle' });
         return;
       }
       if (!speechAdapter.isSupported()) {
-        set({ speechStatus: 'Voice recognition isn’t available here. Use Count repetition.' });
+        set({
+          voiceState: 'unsupported',
+          speechStatus: getFriendlySpeechErrorMessage('unsupported'),
+        });
         return;
       }
 
-      ttsAdapter.cancel();
-      const draft = data.draft;
-      if (!draft) return;
+      // If TTS read-aloud is active, stop it and wait a brief quiescence window so speaker echo cannot self-count
+      if (speakingTts || ttsAdapter.isSpeaking()) {
+        stopTts();
+        set({
+          speechStatus: 'Ready to listen…',
+          voiceState: 'idle',
+        });
+        if (micStartTimerId) clearTimeout(micStartTimerId);
+        micStartTimerId = setTimeout(() => {
+          micStartTimerId = null;
+          startRecognitionNow();
+        }, TTS_QUIESCENCE_MS);
+        return;
+      }
 
-      const expectedQuote = getRitualQuote(draft.intention, draft.n);
-      const started = speechAdapter.start({
-        onTranscripts: (transcripts) => {
-          if (get().view !== 'ritual') return;
-          if (matchSpokenAffirmation(expectedQuote, transcripts)) {
-            countRepetition();
-          } else {
-            set({
-              listening: false,
-              speechStatus: 'We didn’t quite catch that. Try again, or count manually.',
-            });
-          }
-        },
-        onError: () => {
+      startRecognitionNow();
+    },
+
+    hearAffirmation: () => {
+      const { stopMic, stopTts, speakingTts, data, showToast } = get();
+      stopMic();
+      if (speakingTts) {
+        stopTts();
+        set({ speechStatus: 'Audio stopped. Tap the mic or count manually.' });
+        return;
+      }
+      if (!data.draft) return;
+      const quote = getRitualQuote(data.draft.intention, data.draft.n);
+      const started = ttsAdapter.speak(quote, {
+        onStart: () => {
+          ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
           set({
-            listening: false,
-            speechStatus: 'Microphone or recognition unavailable. Manual counting still works.',
+            speakingTts: true,
+            voiceState: 'speaking_tts',
+            speechStatus: 'Listen, then repeat in your own voice.',
           });
         },
         onEnd: () => {
-          if (get().listening) {
-            set({
-              listening: false,
-              speechStatus: 'Tap to speak the next repetition.',
-            });
-          }
+          ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
+          set((s) => ({
+            speakingTts: false,
+            voiceState: s.voiceState === 'speaking_tts' ? 'idle' : s.voiceState,
+            speechStatus: 'Your turn — tap the mic to speak, or count manually.',
+          }));
+        },
+        onError: () => {
+          ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
+          set({
+            speakingTts: false,
+            voiceState: 'idle',
+            speechStatus: 'Audio playback ended. Tap the mic or count manually.',
+          });
         },
       });
 
       if (started) {
-        set({ listening: true, speechStatus: 'Listening…' });
-      } else {
+        ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
         set({
-          listening: false,
-          speechStatus: 'Voice recognition could not start. Try manual mode.',
+          speakingTts: true,
+          voiceState: 'speaking_tts',
+          speechStatus: 'Listen, then repeat in your own voice.',
         });
-      }
-    },
-
-    hearAffirmation: () => {
-      const { stopMic, data, showToast } = get();
-      stopMic();
-      if (!data.draft) return;
-      const quote = getRitualQuote(data.draft.intention, data.draft.n);
-      if (ttsAdapter.speak(quote)) {
-        set({ speechStatus: 'Listen, then repeat in your own voice.' });
       } else {
         showToast('Audio playback is unavailable.');
       }
@@ -386,7 +557,11 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       navigate('planting');
-      const delayMs = data.motion ? 2600 : 900;
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const delayMs = data.motion && !prefersReduced ? 2600 : 750;
       plantingTimerId = setTimeout(() => {
         plantingTimerId = null;
         get().finishPlanting();
@@ -407,6 +582,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       const { nextState } = completeRitualSession(data, todayKey);
       set({ data: nextState });
       persistState(nextState);
+      soundAdapter.play('celebrate', nextState.sound);
       navigate('celebrate');
     },
 
@@ -429,12 +605,24 @@ export const useAppStore = create<AppStore>((set, get) => {
       persistState(nextData);
     },
 
+    toggleSound: () => {
+      const { data } = get();
+      const nextEnabled = !data.sound;
+      const nextData: AppStateV2 = { ...data, sound: nextEnabled };
+      set({ data: nextData });
+      persistState(nextData);
+      if (nextEnabled) {
+        soundAdapter.play('repetition', true);
+      }
+    },
+
     waterGarden: () => {
       const { data, showToast } = get();
       const todayKey = getTodayKey(data);
       const nextData: AppStateV2 = { ...data, watered: todayKey };
       set({ data: nextData, waterAnimation: true });
       persistState(nextData);
+      soundAdapter.play('water', nextData.sound);
       showToast('Your garden is refreshed.');
 
       if (waterTimerId) clearTimeout(waterTimerId);
@@ -540,7 +728,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     resetAllProgress: () => {
       clearTransientTimers();
       const fresh = createFreshState();
-      set({ data: fresh, modal: null, monthShift: 0, waterAnimation: false });
+      set({ data: fresh, modal: null, monthShift: 0, waterAnimation: false, repPulse: 0 });
       persistState(fresh);
       get().navigate('welcome');
     },

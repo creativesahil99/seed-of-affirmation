@@ -15,7 +15,9 @@ import { PotIllustration } from './PotIllustration';
 export function RitualScreen() {
   const data = useAppStore((s) => s.data);
   const listening = useAppStore((s) => s.listening);
+  const speakingTts = useAppStore((s) => s.speakingTts);
   const speechStatus = useAppStore((s) => s.speechStatus);
+  const repPulse = useAppStore((s) => s.repPulse);
   const pauseRitual = useAppStore((s) => s.pauseRitual);
   const toggleMic = useAppStore((s) => s.toggleMic);
   const hearAffirmation = useAppStore((s) => s.hearAffirmation);
@@ -46,7 +48,7 @@ export function RitualScreen() {
 
       <div className="ritual-layout">
         <div className="art-panel">
-          <PotIllustration stage={potStage} variant={data.plants.length} />
+          <PotIllustration stage={potStage} variant={data.plants.length} repPulse={repPulse} />
         </div>
 
         <section className="card">
@@ -79,11 +81,18 @@ export function RitualScreen() {
               className="reps"
               aria-label={`Repetition ${repInCurrent} of 5 for this affirmation`}
             >
-              {Array.from({ length: 5 }, (_, idx) => (
-                <span key={idx} className={`rep ${idx < repInCurrent ? 'done' : ''}`}>
-                  {idx < repInCurrent ? '✓' : idx + 1}
-                </span>
-              ))}
+              {Array.from({ length: 5 }, (_, idx) => {
+                const isDone = idx < repInCurrent;
+                const isJustCompleted = idx === repInCurrent - 1 && repPulse > 0;
+                return (
+                  <span
+                    key={`${idx}-${isJustCompleted ? repPulse : 'steady'}`}
+                    className={`rep ${isDone ? 'done' : ''} ${isJustCompleted ? 'done-pop' : ''}`}
+                  >
+                    {isDone ? '✓' : idx + 1}
+                  </span>
+                );
+              })}
             </div>
 
             <button
@@ -101,8 +110,8 @@ export function RitualScreen() {
             </p>
 
             <div className="actions">
-              <Button variant="outline" onClick={hearAffirmation}>
-                <Icon name="sound" /> Hear it
+              <Button variant="outline" aria-pressed={speakingTts} onClick={hearAffirmation}>
+                <Icon name="sound" /> {speakingTts ? 'Stop audio' : 'Hear it'}
               </Button>
               <Button variant="secondary" onClick={countRepetition}>
                 Count repetition

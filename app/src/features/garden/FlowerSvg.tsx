@@ -90,7 +90,14 @@ export function FlowerGroup({
       <g transform={thirsty ? 'rotate(14)' : undefined} opacity={thirsty ? 0.57 : 1}>
         <g
           className={animate ? 'sway' : undefined}
-          style={animate ? { animationDelay: `-${(speciesIndex * 0.37).toFixed(2)}s` } : undefined}
+          style={
+            animate
+              ? {
+                  animationDuration: `${(4.2 + (speciesIndex % 5) * 0.45).toFixed(2)}s`,
+                  animationDelay: `-${(speciesIndex * 0.43).toFixed(2)}s`,
+                }
+              : undefined
+          }
         >
           <path
             d="M0 0Q-2 -25 0 -49"

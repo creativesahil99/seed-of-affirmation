@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-02');
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-03');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 async function assertNoHorizontalOverflow(page: import('@playwright/test').Page) {
@@ -60,6 +60,8 @@ test.describe('Production preview build (no dev controls)', () => {
 
     await expect(page.getByRole('heading', { name: /look what you’ve grown/i })).toBeVisible();
     await page.getByRole('button', { name: /plant in my garden/i }).click();
+    await expect(page.getByRole('heading', { name: /make room for growth/i })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-planting.png') });
     await expect(page.getByRole('heading', { name: /you did it!/i })).toBeVisible({
       timeout: 5000,
     });
@@ -109,11 +111,18 @@ test.describe('Dev server visual & responsive verification (30-plant, night, exp
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-growth-30.png') });
 
-    // My space (profile)
+    // My space (profile) — verify Sound muted by default & Motion toggle works
     await page.getByRole('navigation', { name: /main navigation/i }).getByRole('button', { name: /my space/i }).click();
     await expect(page.getByRole('heading', { name: /my space/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sound: off' })).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-profile.png') });
+
+    // Verify reduced-motion toggle sets .motion-off on body cleanly
+    await page.getByRole('button', { name: 'Motion: on' }).click();
+    await expect(page.locator('body')).toHaveClass(/motion-off/);
+    await page.getByRole('button', { name: 'Motion: off' }).click();
+    await expect(page.locator('body')).not.toHaveClass(/motion-off/);
 
     // Expansion screen & simulated unlock preserves Garden 01 and opens Garden 02
     await page.getByRole('button', { name: /view expansion/i }).click();

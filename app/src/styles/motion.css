@@ -19,24 +19,56 @@
   transform-box: fill-box;
 }
 
+.bee-flight {
+  animation: beeFlight 7.5s ease-in-out infinite;
+  transform-box: fill-box;
+}
+
 .wing {
   transform-origin: center;
   transform-box: fill-box;
   animation: wing 0.35s alternate infinite;
 }
 
+.star-twinkle {
+  animation: starTwinkle 4.2s ease-in-out infinite;
+}
+
 .plant-grow {
-  animation: grow 0.65s cubic-bezier(0.22, 0.8, 0.35, 1.1) both;
+  animation: grow 0.7s cubic-bezier(0.22, 0.8, 0.35, 1.1) both;
   transform-box: fill-box;
   transform-origin: 50% 100%;
+}
+
+.nourish-drop {
+  animation: nourishDrop 0.65s ease-in forwards;
+}
+
+.nourish-spark {
+  animation: nourishSpark 0.65s ease-out forwards;
+}
+
+.rep.done-pop {
+  animation: repPop 0.36s cubic-bezier(0.22, 0.9, 0.35, 1.15);
 }
 
 .plant-in {
   animation: plantin 2.4s ease-in-out both;
 }
 
+.plant-settle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: plantSettle 0.45s ease-out 1.85s both;
+}
+
 .hand-in {
   animation: handin 2.4s ease-in-out both;
+}
+
+.settle-drop {
+  opacity: 0;
+  animation: settleDrop 0.6s ease-in both;
 }
 
 .droplet {
@@ -56,11 +88,14 @@
   transition: none !important;
 }
 
-.motion-off .hand-in {
+.motion-off .hand-in,
+.motion-off .nourish-burst,
+.motion-off .settle-drop {
   opacity: 0;
 }
 
-.motion-off .plant-in {
+.motion-off .plant-in,
+.motion-off .plant-settle {
   transform: none;
 }
 
@@ -113,9 +148,35 @@
   }
 }
 
+@keyframes beeFlight {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(26px, -11px);
+  }
+  50% {
+    transform: translate(50px, 3px);
+  }
+  75% {
+    transform: translate(22px, 10px);
+  }
+}
+
 @keyframes wing {
   to {
     transform: scaleX(0.24);
+  }
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -136,34 +197,100 @@
   }
 }
 
+@keyframes nourishDrop {
+  0% {
+    transform: translateY(-16px) scale(0.8);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(78px) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes nourishSpark {
+  0% {
+    transform: translateY(10px) scale(0.6);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-20px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes repPop {
+  0% {
+    transform: scale(0.82);
+  }
+  65% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @keyframes plantin {
   0%,
-  25% {
-    transform: translateY(-100px);
-    opacity: 0.7;
+  22% {
+    transform: translateY(-102px);
+    opacity: 0.8;
   }
-  75%,
+  72%,
   100% {
     transform: translateY(0);
     opacity: 1;
   }
 }
 
+@keyframes plantSettle {
+  0% {
+    transform: scaleY(0.94) scaleX(1.04);
+  }
+  60% {
+    transform: scaleY(1.03) scaleX(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @keyframes handin {
   0% {
-    transform: translate(230px, -100px);
+    transform: translate(230px, -104px);
     opacity: 0;
   }
-  25% {
-    transform: translate(0, -100px);
+  22% {
+    transform: translate(0, -102px);
     opacity: 1;
   }
-  75% {
+  72% {
     transform: translate(0, 0);
     opacity: 1;
   }
   100% {
-    transform: translate(230px, -70px);
+    transform: translate(230px, -74px);
+    opacity: 0;
+  }
+}
+
+@keyframes settleDrop {
+  0% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(38px);
     opacity: 0;
   }
 }
@@ -190,7 +317,9 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  .hand-in {
+  .hand-in,
+  .nourish-burst,
+  .settle-drop {
     opacity: 0;
   }
 }

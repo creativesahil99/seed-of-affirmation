@@ -106,7 +106,65 @@ const CONTRACTION_MAP: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bwon['’]t\b/g, 'will not'],
   [/\bi['’]ll\b/g, 'i will'],
   [/\bit['’]s\b/g, 'it is'],
+  [/\bthat['’]s\b/g, 'that is'],
+  [/\bi['’]ve\b/g, 'i have'],
 ];
+
+const HOMOPHONE_EQUIVALENTS: Record<string, string> = {
+  piece: 'peace',
+  peace: 'peace',
+  no: 'know',
+  know: 'know',
+  to: 'to',
+  too: 'to',
+  two: 'to',
+  for: 'for',
+  four: 'for',
+  herd: 'heard',
+  heard: 'heard',
+  aloud: 'allowed',
+  allowed: 'allowed',
+  paste: 'pace',
+  pace: 'pace',
+  patients: 'patience',
+  patience: 'patience',
+  grow: 'grow',
+  glow: 'grow',
+  right: 'right',
+  write: 'right',
+};
+
+function canonicalToken(token: string): string {
+  return HOMOPHONE_EQUIVALENTS[token] ?? token;
+}
+
+function isWithinOneEdit(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length < 4 || b.length < 4) return false;
+
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+    } else {
+      edits += 1;
+      if (edits > 1) return false;
+      if (a.length > b.length) {
+        i += 1;
+      } else if (b.length > a.length) {
+        j += 1;
+      } else {
+        i += 1;
+        j += 1;
+      }
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
 
 export function normalizeSpeechText(input: string): string[] {
   let text = input.toLowerCase();
@@ -117,25 +175,32 @@ export function normalizeSpeechText(input: string): string[] {
     .replace(/[^a-z0-9\s]/g, ' ')
     .trim()
     .split(/\s+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(canonicalToken);
 }
 
 /**
- * Encouraging speech match: requires >=75% word coverage across any alternative transcript.
+ * Encouraging, accent-tolerant speech matcher:
+ * - Normalizes contractions and common ASR homophones (e.g., "allowed"/"aloud", "peace"/"piece", "patience"/"patients")
+ * - Allows a single-character edit on 4+ letter words for gentle accent/ASR variance
+ * - Requires >=70% unique word coverage across any alternative transcript
  * Designed as encouragement rather than a strict pronunciation exam.
  */
 export function matchSpokenAffirmation(
   expectedQuote: string,
   transcripts: readonly string[],
-  threshold = 0.75
+  threshold = 0.7
 ): boolean {
   const expectedWords = normalizeSpeechText(expectedQuote);
   if (expectedWords.length === 0) return false;
   const uniqueExpected = Array.from(new Set(expectedWords));
 
   return transcripts.some((raw) => {
-    const spokenSet = new Set(normalizeSpeechText(raw));
-    const matched = uniqueExpected.filter((w) => spokenSet.has(w)).length;
+    const spokenTokens = normalizeSpeechText(raw);
+    if (spokenTokens.length === 0) return false;
+    const matched = uniqueExpected.filter((expected) =>
+      spokenTokens.some((spoken) => isWithinOneEdit(expected, spoken))
+    ).length;
     return matched / uniqueExpected.length >= threshold;
   });
 }

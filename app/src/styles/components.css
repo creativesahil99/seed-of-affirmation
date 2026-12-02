@@ -664,4 +664,19 @@
     min-height: 44px;
     font-size: 10px;
   }
+  .scene-label {
+    font-size: 10px;
+    padding: 5px 8px;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 104px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .scene-tools {
+    gap: 4px;
+    top: 6px;
+    right: 6px;
+  }
 }

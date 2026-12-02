@@ -5,9 +5,11 @@ const STAGE_SCALES = [0, 0, 0.4, 0.7, 1, 1] as const;
 export function PotIllustration({
   stage = 0,
   variant = 0,
+  repPulse = 0,
 }: {
   stage?: number;
   variant?: number;
+  repPulse?: number;
 }) {
   const s = Math.min(5, Math.max(0, stage));
   const scale = STAGE_SCALES[s];
@@ -49,6 +51,26 @@ export function PotIllustration({
 
       <ellipse cx="210" cy="332" rx="85" ry="8" fill="#839bb5" opacity="0.15" />
       <ellipse cx="210" cy="248" rx="70" ry="15" fill="#292c2a" />
+
+      {/* Calm per-repetition water/energy nourishment droplet */}
+      {repPulse > 0 ? (
+        <g key={`pulse-${repPulse}`} className="nourish-burst" aria-hidden="true">
+          <path
+            className="nourish-drop"
+            d="M210 156q-7 11 0 15q7 -4 0 -15Z"
+            fill="#438ce3"
+          />
+          <circle className="nourish-spark" cx="182" cy="196" r="3.5" fill="#ffda59" />
+          <circle
+            className="nourish-spark"
+            style={{ animationDelay: '0.08s' }}
+            cx="238"
+            cy="192"
+            r="3"
+            fill="#51a467"
+          />
+        </g>
+      ) : null}
 
       {s === 1 ? (
         <ellipse

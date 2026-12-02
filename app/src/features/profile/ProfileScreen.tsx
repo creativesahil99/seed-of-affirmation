@@ -11,6 +11,7 @@ export function ProfileScreen() {
   const saveReminder = useAppStore((s) => s.saveReminder);
   const removeReminder = useAppStore((s) => s.removeReminder);
   const toggleMotion = useAppStore((s) => s.toggleMotion);
+  const toggleSound = useAppStore((s) => s.toggleSound);
   const toggleLighting = useAppStore((s) => s.toggleLighting);
   const navigate = useAppStore((s) => s.navigate);
   const exportProgressJson = useAppStore((s) => s.exportProgressJson);
@@ -107,10 +108,15 @@ export function ProfileScreen() {
         <div className="stack">
           <section className="card">
             <h3>Garden settings</h3>
-            <p className="mt">Choose the environment and motion that feel comfortable.</p>
+            <p className="mt">
+              Choose the environment, motion, and optional chimes (muted by default).
+            </p>
             <div className="actions">
               <Button variant="outline" onClick={toggleMotion}>
                 {data.motion ? 'Motion: on' : 'Motion: off'}
+              </Button>
+              <Button variant="outline" onClick={toggleSound}>
+                {data.sound ? 'Sound: on' : 'Sound: off'}
               </Button>
               <Button variant="outline" onClick={toggleLighting}>
                 {data.lighting === 'morning' ? 'Daylight' : 'Nighttime'}
