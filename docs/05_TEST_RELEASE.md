@@ -1,0 +1,10 @@
+# Acceptance and release checklist
+- Guest first plant without registration, 5×5, each utterance counts once, interrupted session resumes, permission denied/manual fallback, optional read aloud doesn't self-count.
+- Growth sequence and hand transplant; one daily collectible; repeated clicks and two devices cannot duplicate; guest linking preserves first plant; calendar dates and streak correct including missed day, timezone and midnight.
+- Garden 0/1/7/8/20/21/30 stages, stable plant placement, night mode, free watering, no lost plants. Full garden still permits free practice; simulated expansion retains old garden and adds exactly 30 spaces. Validate offline sync and server transaction conflicts.
+- Keyboard, screen reader labels, reduced motion, contrast, touch targets, 320/390/768/1440px, no overflow, mobile safe areas; animation performance with 30 plants and background pause.
+- Unit tests for domain; integration tests for storage, auth and security rules; Playwright journeys; record browser/device/version and actual result. Test real iPhone Safari and Android Chrome after HTTPS deployment. Test native iOS/Android separately. No claims of actual speech, PWA install, push, account or payment tests without evidence.
+- Build passes lint/typecheck/test/build, no exposed secrets, dependency audit reviewed, service-worker update and offline behavior verified, developer controls absent in release.
+- Release: privacy policy, account deletion, data export, permission explanations, app identifiers, store listing, screenshots, store billing rules, test purchase/restore, signing keys protected; verify current store requirements. Store fees and cloud costs separate from local testing.
+
+Previous prototype evidence: README in reference/prototype documents Chromium in-memory tests with mocked localStorage; local navigation was blocked. Real microphone, persistent reload, hosted PWA install, native notifications and payments were not verified. Treat that as baseline evidence only, not production certification.

@@ -1,0 +1,15 @@
+# Visual and motion design guidelines
+## Sources of truth
+reference/approved-mvp.html and reference/prototype/index.html contain the approved implementation. The PNG screenshots show the previous prototype. The four WebP images are user-provided visual references, not cleared production assets. Preserve design unless user approves an update. If source and proposed guidelines conflict, show comparison before changing.
+
+## Existing prototype tokens (from CSS)
+Ink #20372E; muted #617267; border #E3E9DE; primary green #256849; interaction blue #2058E8; cream #F7F8F2; white #FFFFFF; pink #F13D70; yellow #FFDA59. System UI sans-serif; base 15px/1.5. H1 clamp(32px,4vw,52px), weight 760; H2 24px; H3 17px. Cards 21px radius, 22px padding; buttons 13px radius, min 47px height. Scene 20px radius. Desktop sidebar 234px; intermediate 190px; content max 1330px. Breakpoints 1000px and 700px; mobile bottom navigation. Existing token values take precedence over earlier conceptual colors.
+
+## Illustration system
+Playful geometric editorial flat vectors, Bauhaus-inspired. Oversized blue hands, orange two-tone pots, dark soil, green leaves, pink/yellow/blue floral accents, soft blue modular geometry. No heavy 3D effects or photographic textures in ritual. Landscape is softer: sky, grass, layered hills, stylized bushes, rounded clouds, gentle lighting. Reference images 02/03/04 indicate scene composition and increasing richness; use original artwork in similar language, not direct copied backgrounds. Keep sufficient open lawn and clear earned plants. Create modular vector layers for petals, leaves, stems, roots, hands, water, fence, tree canopy, birds and insects. Rive reference https://rive.app/marketplace/28695-54265-flower-grow/; wind inspiration https://in.pinterest.com/pin/899805200539687277/ (exact pin animation was not previously verified). Check licenses before reuse.
+
+## Motion
+Existing SVG/CSS uses drift, sway, wind lines, flutter, wing motion, grow, transplant and droplets. Preserve calm asynchronous cycles; subtle amplitude and natural stagger. Target 600–1000 ms growth transition, about 2.4 s planting animation; these are starting points. Separate background from foreground objects, stable plant coordinates, responsive viewBox and hit targets. Hand must appear to lift root ball and place it into soil; then release, water, settle and celebrate. Optional sound muted by default. Respect reduced motion, pause when document hidden, do not animate essential content out of view. Avoid motion-heavy visual clutter.
+
+## Responsive and accessibility
+Mobile first, 320–430px phones, tablets, desktop; no horizontal overflow; safe-area inset padding; dynamic viewport; ≥44px touch targets where practical; keyboard focus, labels, screen reader progress, accessible text contrast, text scaling. Do not rely on colors alone for completed/missed dates. Test reference screenshots plus 320/390/768/1440px. Retain actual calendar and separate collection grid. Use Figma as optional design library later; no Figma file or .riv asset exists in this package.
