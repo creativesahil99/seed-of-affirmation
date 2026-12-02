@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { Toast } from './components/Toast';
 import { DevTools } from './dev/DevTools';
 import { ExpandScreen } from './features/expansion/ExpandScreen';
@@ -107,7 +108,10 @@ export function App() {
 
   return (
     <>
-      <AppShell footer={import.meta.env.DEV ? <DevTools /> : null}>{screen}</AppShell>
+      <AppShell footer={import.meta.env.DEV ? <DevTools /> : null}>
+        {screen}
+        <PwaUpdateBanner />
+      </AppShell>
       <AppModals />
       <Toast />
     </>

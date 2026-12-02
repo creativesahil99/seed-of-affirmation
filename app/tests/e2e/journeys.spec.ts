@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-04');
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-05');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 async function assertNoHorizontalOverflow(page: import('@playwright/test').Page) {
@@ -78,6 +78,31 @@ test.describe('Production preview build (no dev controls)', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Phase 05 PWA verification: manifest link, active service worker, and real offline reload
+    const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+    expect(manifestHref).toBeTruthy();
+    const manifestRes = await page.request.get(
+      new URL(manifestHref!, 'http://127.0.0.1:4173/').toString()
+    );
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as { name?: string; icons?: unknown[] };
+    expect(manifestJson.name).toBe('Seed of Affirmation');
+    expect(Array.isArray(manifestJson.icons) && manifestJson.icons.length >= 2).toBe(true);
+
+    // Wait for Workbox service worker to activate and control the page
+    const swActive = await page.evaluate(async () => {
+      if (!('serviceWorker' in navigator)) return false;
+      const reg = await navigator.serviceWorker.ready;
+      return Boolean(reg.active);
+    });
+    expect(swActive).toBe(true);
+
+    // Real offline reload test: network offline -> reload -> app and saved 1 plant still load from SW cache
+    await page.context().setOffline(true);
+    await page.reload();
+    await expect(page.getByText('1 / 30 plants')).toBeVisible();
+    await page.context().setOffline(false);
   });
 });
 
@@ -118,6 +143,12 @@ test.describe('Dev server visual & responsive verification (30-plant, night, exp
     await expect(page.getByRole('button', { name: 'Sound: off' })).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-profile.png') });
+
+    // Verify Privacy & disclosures modal opens and closes cleanly
+    await page.getByRole('button', { name: /privacy & disclosures/i }).click();
+    await expect(page.getByRole('dialog', { name: /privacy and disclosures/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Verify reduced-motion toggle sets .motion-off on body cleanly
     await page.getByRole('button', { name: 'Motion: on' }).click();

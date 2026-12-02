@@ -3,6 +3,11 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { PageHeader } from '../../components/PageHeader';
 import { GARDEN_CAPACITY_PER_LAND } from '../../domain/garden';
+import {
+  detectBrowserReminderEnv,
+  evaluateReminderCapability,
+  requestReminderPermission,
+} from '../../services/notifications/reminderAdapter';
 import { useAppStore } from '../../store/useAppStore';
 
 export function ProfileScreen() {
@@ -24,6 +29,9 @@ export function ProfileScreen() {
   const signOutCloudAccount = useAppStore((s) => s.signOutCloudAccount);
 
   const [reminderInput, setReminderInput] = useState(data.reminder || '07:00');
+  const [notifReport, setNotifReport] = useState(() =>
+    evaluateReminderCapability(detectBrowserReminderEnv())
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const gardenCount = data.capacity / GARDEN_CAPACITY_PER_LAND;
@@ -137,11 +145,26 @@ export function ProfileScreen() {
               <Button fullWidth onClick={() => saveReminder(reminderInput)}>
                 Save reminder
               </Button>
+              {notifReport.canRequestPermission ? (
+                <Button
+                  variant="outline"
+                  fullWidth
+                  onClick={async () => {
+                    const updated = await requestReminderPermission();
+                    setNotifReport(updated);
+                  }}
+                >
+                  Enable browser notifications
+                </Button>
+              ) : null}
               {data.reminder ? (
                 <Button variant="text" fullWidth onClick={removeReminder}>
                   Remove reminder
                 </Button>
               ) : null}
+              <p className="small" data-testid="notification-capability">
+                {notifReport.explanation}
+              </p>
             </div>
           </div>
         </section>
@@ -198,6 +221,9 @@ export function ProfileScreen() {
               </Button>
               <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
                 Import backup
+              </Button>
+              <Button variant="outline" onClick={() => openModal({ type: 'privacy' })}>
+                Privacy &amp; disclosures
               </Button>
               {cloudConfigured && authUser ? (
                 <Button

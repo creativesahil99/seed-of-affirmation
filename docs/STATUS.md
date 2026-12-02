@@ -4,35 +4,28 @@
 - [x] Phase 01 audit and implementation plan completed (`docs/AUDIT.md`) — approved by user; Git initialized (`0504c71`).
 - [x] Phase 02 production frontend completed in `app/` (`4126f9a`, `7c5b5b1`) — approved by user.
 - [x] Phase 03 voice and motion completed in `app/` (`2126d22`) — approved by user.
-- [x] Phase 04 Firebase backend, Auth, rules, Cloud Functions & offline sync completed in `app/` — pending user review before Phase 05.
-- [ ] Phase 05 PWA and beta
+- [x] Phase 04 Firebase backend, Auth, rules, Cloud Functions & offline sync completed in `app/` (`c006610`) — approved by user.
+- [x] Phase 05 PWA, offline shell, Web Push opt-in, privacy disclosures & Hosting preview runbook completed in `app/` — pending user review & optional HTTPS preview approval before Phase 06.
 - [ ] Phase 06 Android
 - [ ] Phase 07 iOS
 - [ ] Phase 08 AI and billing
 - [ ] Phase 09 release
 
-## Phase 04 Evidence & Summary (2 Dec 2026)
+## Phase 05 Evidence & Summary (2 Dec 2026)
 - **Implemented in `app/` & `docs/`:**
-  - **Firebase Config & Strict Security Rules:** Created `app/firebase.json` (Auth 9099, Firestore 8080, Functions 5001, UI 4000, Hosting SPA rewrite + immutable hashed asset caching), `app/.firebaserc.example`, `app/firestore.rules` (default deny, owner-only `uid`, server-write-only `entitlements`/`plants`/`dailySessions`/`gardens`, no direct client tampering with `capacity`/`isAdmin`, no client profile delete), `app/firestore.indexes.json`, and `docs/FIREBASE_SETUP.md`. No real credentials, live cloud project, or paid billing were configured or deployed.
-  - **Firebase Cloud Functions (`app/functions/`):** Implemented pure, transaction-bound server logic (`functions/src/domain/rewardTransaction.ts`) and Firebase Functions v2 `onCall` wrappers (`functions/src/index.ts`, `maxInstances: 10`) for:
-    - `completeDailyRitual` (validates local date within ±1 day of server UTC, enforces deterministic `dailySessions/{localDate}` idempotency across devices, enforces guest 1-plant limit and server-verified entitlement capacity, permits free practice when full).
-    - `importGuestProgress` (safe collision-recovery merge preserving every existing cloud plant and preventing date duplicates).
-    - `exportAccountData` & `deleteAccountData` (full subcollection + Auth user deletion).
-  - **Client Firebase Auth & Offline Outbox (`app/src/services/`):**
-    - Installed `firebase` `^13.4.0`; created `services/firebase/config.ts` (graceful local fallback when env vars unset; optional emulator wiring via `VITE_FIREBASE_USE_EMULATORS=true`).
-    - Implemented `services/auth/authAdapter.ts` (Anonymous Auth + Email/Password & Google account linking with `auth/credential-already-in-use` collision recovery).
-    - Upgraded IndexedDB (`seed-of-affirmation-db` v1 → v2 in `services/storage/appDb.ts`) with `syncOutbox` store (`services/sync/outbox.ts`), deterministic operation deduplication, FIFO flush on reconnect (`online` event), and monotonic cloud/local reconciliation (`reconcileLocalAndCloudState`).
-    - Wired cloud/local sync status badge, account linking/sign-in modal, cloud export, and permanent `Delete account` confirmation into `ProfileScreen.tsx`, `AppModals.tsx`, and `useAppStore.ts`.
+  - **PWA Manifest, Icons & Workbox Service Worker:** Installed `vite-plugin-pwa@^2.0.0`, configured `VitePWA({ registerType: 'prompt', injectRegister: false })` in `app/vite.config.ts`, copied cleared brand icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) into `app/public/`, added iOS Home-Screen meta tags in `app/index.html`, and split vendor bundles (`index-*.js` 27.23 kB gzip, `react-vendor` 95.17 kB gzip, `firebase-vendor` 173.45 kB gzip).
+  - **Native-Safe Service Worker Registration & Update UX:** Implemented `src/services/pwa/registerPwa.ts` (`shouldRegisterWebServiceWorker` strictly skips SW registration inside Capacitor native shells) and `src/components/PwaUpdateBanner.tsx` (controlled refresh prompt that never interrupts active rituals or planting).
+  - **Web Push & Reminder Permission Adapter:** Implemented `src/services/notifications/reminderAdapter.ts` with honest platform detection (HTTPS requirement, iOS Safari Home-Screen install requirement, denied/unsupported states, explicit opt-in button in `ProfileScreen.tsx`, `VITE_FIREBASE_VAPID_KEY` template in `.env.example`).
+  - **Privacy Disclosures & Safe Analytics Boundary:** Added `Privacy & disclosures` modal in `ProfileScreen.tsx` / `AppModals.tsx` (non-medical disclaimer, zero raw audio stored, remote speech disclosure, virtual plants ≠ physical trees) and PII-stripping milestone boundary in `src/services/analytics/analyticsAdapter.ts` (disabled by default).
+  - **HTTPS Preview Deployment Runbook:** Authored `docs/PWA_BETA_DEPLOY.md` covering explicit Firebase Hosting site creation (Oct 15 2026 requirement), expiring HTTPS preview channel deploy (`firebase hosting:channel:deploy beta-preview --expires 7d`), and real-device Android Chrome / iPhone Safari verification checklist. **No live deployment or paid service was triggered.**
 - **Tests & Checks Actually Performed:**
-  - `npm --prefix app/functions run build` (`tsc`): **Passed** (0 errors).
   - `npm --prefix app run lint` (`eslint .`): **Passed** (0 errors, 0 warnings).
   - `npm --prefix app run typecheck` (`tsc -b --noEmit`): **Passed** (0 errors).
-  - `npm --prefix app run test` (`vitest run`): **Passed** — 9 test files, **29/29** tests passing (including 9 new Phase 04 tests: `backend-transactions.test.ts` covering duplicate-device prevention, ±1-day timezone window, guest 1-plant limit, entitlement capacity, collision merge, export & delete; `offline-outbox.test.ts` covering deterministic outbox deduplication & conflict reconciliation; `firestore-rules-policy.test.ts` verifying static security rule invariants).
-  - `npm --prefix app run build` (`tsc -b && vite build`): **Passed** (3.05s; CSS `4.40 kB` gzip, JS `292.55 kB` gzip — noted for Phase 05 code-splitting/lazy Firebase import optimization).
-  - `npm --prefix app run test:e2e` (Playwright Chromium `159.0.8154.6`): **Passed** — 2/2 suites passing (5.8s production preview + 8.3s dev responsive suite, including `Local mode · cloud project not configured yet` badge verification and `docs/screenshots/phase-04/` captures).
+  - `npm --prefix app run test` (`vitest run`): **Passed** — 10 test files, **32/32** tests passing (including 3 new tests in `tests/unit/pwa-notifications.test.ts` verifying native SW skip, iOS Home-Screen Web Push detection, and analytics PII stripping).
+  - `npm --prefix app run build` (`tsc -b && vite build`): **Passed** (3.26s; generated `dist/manifest.webmanifest`, `dist/sw.js`, `dist/workbox-2fbc6a65.js` precaching 16 entries, zero dev tools in `dist/`).
+  - `npm --prefix app run test:e2e` (Playwright Chromium `159.0.8154.6`): **Passed** — 2/2 suites passing (6.2s production preview verifying `manifest.webmanifest` HTTP 200 + icons, live Workbox `sw.js` activation, **real offline reload (`context.setOffline(true)` → `page.reload()`) preserving `1 / 30 plants`**, and dev tools absent; 7.8s dev responsive suite verifying Privacy modal and `docs/screenshots/phase-05/`).
   - `reference/` verified untouched.
-- **Blockers / Unverified Live Infrastructure (Truthfully Reported):**
-  - **Live Firebase Emulator Suite not executed locally:** `java` (JDK 21) and `firebase` CLI are not installed on this Windows machine yet. Therefore, live Firestore Rules emulator execution (`@firebase/rules-unit-testing`) and live Auth/Functions emulator integration tests were **not** run in this session (only static rules policy tests + direct unit tests against the real `rewardTransaction.ts` core were executed). Follow `docs/FIREBASE_SETUP.md` to install JDK 21 + `firebase-tools` when ready to run the live Emulator Suite.
-  - **Transitive npm audit notices:** Installing `firebase@^13.4.0` introduced 4 transitive npm audit notices in `app/`, and `firebase-admin`/`firebase-functions` reported 9 moderate notices in `app/functions/`; review/update before public release in Phase 05/09.
-  - **Bundle size optimization queued for Phase 05:** Dynamically importing the Firebase SDK only when configured will reduce the initial guest JS bundle from ~292 kB gzip back toward ~115 kB gzip.
-- **Next Recommended Phase:** Review Phase 04 changes & `docs/FIREBASE_SETUP.md` (and optionally install JDK 21 + `firebase-tools` to run the live Emulator Suite), then approve **Phase 05 — PWA & Beta (`prompts/05_PWA_BETA.md`)**.
+- **Limitations & Real-Device Items Not Yet Executed (Truthfully Reported):**
+  - **Hosted HTTPS install, real phone microphone, and real Web Push delivery** require deploying `app/dist/` to an HTTPS preview URL (e.g., Firebase Hosting preview channel via `docs/PWA_BETA_DEPLOY.md`) and testing on physical Android Chrome and iPhone Safari devices. Those real-device tests were **not** performed locally on this Windows machine.
+  - **Transitive npm audit notices:** `vite-plugin-pwa` / `firebase` surface 8 transitive npm audit notices in `app/` (`npm audit` reported 4 moderate, 4 high, mostly build/Workbox/Firebase subdependencies); review before public beta launch.
+- **Next Recommended Phase:** Review Phase 05 screenshots & `docs/PWA_BETA_DEPLOY.md`, optionally run a user-approved HTTPS preview channel deploy for real-phone beta testing, or approve **Phase 06 — Android Capacitor (`prompts/06_ANDROID.md`)**.

@@ -70,4 +70,5 @@ export type ActiveModal =
   | { type: 'confirmFullDemo' }
   | { type: 'confirmReset' }
   | { type: 'confirmDeleteAccount' }
+  | { type: 'privacy' }
   | null;

@@ -272,9 +272,11 @@ export function AppModals() {
             ? 'Preview a full garden'
             : modal?.type === 'confirmDeleteAccount'
               ? 'Delete account permanently'
-              : modal?.type === 'confirmReset'
-                ? 'Reset local data'
-                : 'Dialog';
+              : modal?.type === 'privacy'
+                ? 'Privacy and disclosures'
+                : modal?.type === 'confirmReset'
+                  ? 'Reset local data'
+                  : 'Dialog';
 
   return (
     <Modal isOpen={modal !== null} ariaLabel={ariaLabel} onClose={closeModal}>
@@ -330,6 +332,32 @@ export function AppModals() {
               Cancel
             </Button>
           </div>
+        </>
+      ) : null}
+      {modal?.type === 'privacy' ? (
+        <>
+          <div className="eyebrow">Privacy &amp; wellbeing</div>
+          <h2 className="mt">Your space, your data.</h2>
+          <p>
+            Seed of Affirmation is a gentle daily self-care ritual — it is not a medical,
+            clinical, or mental-health treatment.
+          </p>
+          <p>
+            <strong>Voice &amp; audio:</strong> This app never records or stores raw audio. When you
+            opt in to voice recognition, your browser or operating system may send speech to its
+            recognition service. Silent manual counting is always available.
+          </p>
+          <p>
+            <strong>Virtual garden:</strong> Digital plants are symbolic rewards for your daily
+            practice and do not represent physical trees planted in the real world.
+          </p>
+          <p>
+            <strong>Control:</strong> You can export your data as JSON or delete your local/cloud
+            records anytime from My space.
+          </p>
+          <Button variant="secondary" fullWidth onClick={closeModal}>
+            Close
+          </Button>
         </>
       ) : null}
     </Modal>
