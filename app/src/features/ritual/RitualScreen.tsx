@@ -577,11 +577,15 @@ export function RitualScreen() {
         </div>
 
         <details className="sheet-details">
-          <summary className="small">Optional: refresh phrasing with a focus note</summary>
+          <summary className="small">Personalize today’s wording (optional)</summary>
           <div className="stack mt">
+            <p className="small" style={{ margin: 0 }}>
+              Share what’s on your mind to swap in a fitting affirmation line for today.
+            </p>
             <label className="field" style={{ margin: 0 }}>
-              Gentle focus note (max 120 chars)
+              What’s on your mind? (optional)
               <input
+                type="text"
                 maxLength={120}
                 placeholder="e.g. starting a calm morning before work"
                 value={focusNote}
@@ -601,7 +605,7 @@ export function RitualScreen() {
                 }
               }}
             >
-              {requestingAi ? 'Preparing words…' : 'Use fresh phrasing (curated fallback)'}
+              {requestingAi ? 'Preparing words…' : 'Get a fresh affirmation'}
             </Button>
             {aiAffirmationNote ? (
               <p className="small" data-testid="ai-affirmation-note" style={{ margin: 0 }}>

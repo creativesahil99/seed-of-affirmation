@@ -479,8 +479,36 @@ function pickWarmEnglishVoice(): SpeechSynthesisVoice | null {
 export function createWebTtsAdapter(): TtsAdapter {
   let speaking = false;
   let activeUtterance: SpeechSynthesisUtterance | null = null;
-  let activeAudio: HTMLAudioElement | null = null;
+  // Persist ONE shared HTMLAudioElement across the whole session:
+  // On iOS Safari, once this single element is played inside the user's tap gesture,
+  // reusing it (changing `src` or rewinding `currentTime = 0`) inside timers for rounds 2..5
+  // stays unlocked and never hits NotAllowedError!
+  let sharedAudio: HTMLAudioElement | null = null;
+  let activeClipUrl: string | null = null;
+  let startWatchdog: ReturnType<typeof setTimeout> | null = null;
+  let maxWatchdog: ReturnType<typeof setTimeout> | null = null;
   let playToken = 0;
+
+  const clearWatchdogs = () => {
+    if (startWatchdog) {
+      clearTimeout(startWatchdog);
+      startWatchdog = null;
+    }
+    if (maxWatchdog) {
+      clearTimeout(maxWatchdog);
+      maxWatchdog = null;
+    }
+  };
+
+  const getSharedAudio = (): HTMLAudioElement | null => {
+    if (typeof Audio === 'undefined') return null;
+    if (!sharedAudio) {
+      sharedAudio = new Audio();
+      sharedAudio.preload = 'auto';
+      sharedAudio.setAttribute('playsinline', 'true');
+    }
+    return sharedAudio;
+  };
 
   // Warm up browser voice list early so Chrome/Edge async Google & Natural voices are ready before first tap
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -492,6 +520,7 @@ export function createWebTtsAdapter(): TtsAdapter {
   }
 
   const speakWithSynthesis = (text: string, token: number, callbacks?: TtsCallbacks): boolean => {
+    clearWatchdogs();
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       speaking = false;
       callbacks?.onError?.();
@@ -508,30 +537,139 @@ export function createWebTtsAdapter(): TtsAdapter {
       utterance.lang = preferred?.lang || 'en-US';
       speaking = true;
 
+      let didStart = false;
+      let settled = false;
+      const finish = (isError: boolean) => {
+        if (settled || playToken !== token) return;
+        settled = true;
+        clearWatchdogs();
+        activeUtterance = null;
+        speaking = false;
+        if (isError) {
+          callbacks?.onError?.();
+        } else {
+          callbacks?.onEnd?.();
+        }
+      };
+
       utterance.onstart = () => {
         if (playToken !== token || activeUtterance !== utterance) return;
+        didStart = true;
+        if (startWatchdog) {
+          clearTimeout(startWatchdog);
+          startWatchdog = null;
+        }
         speaking = true;
         callbacks?.onStart?.();
       };
       utterance.onend = () => {
-        if (playToken !== token || activeUtterance !== utterance) return;
-        activeUtterance = null;
-        speaking = false;
-        callbacks?.onEnd?.();
+        if (activeUtterance !== utterance) return;
+        finish(false);
       };
       utterance.onerror = () => {
-        if (playToken !== token || activeUtterance !== utterance) return;
-        activeUtterance = null;
-        speaking = false;
-        callbacks?.onError?.();
+        if (activeUtterance !== utterance) return;
+        finish(true);
       };
+
+      // Safety watchdog: iOS Safari can silently drop speechSynthesis outside a direct tap
+      // without firing onstart/onend/onerror. Advance cleanly instead of freezing Auto-Flow.
+      startWatchdog = setTimeout(() => {
+        if (!didStart && playToken === token && !settled) {
+          finish(true);
+        }
+      }, 2800);
+      maxWatchdog = setTimeout(() => {
+        if (playToken === token && !settled) {
+          finish(false);
+        }
+      }, 14000);
 
       window.speechSynthesis.speak(utterance);
       return true;
     } catch {
+      clearWatchdogs();
       activeUtterance = null;
       speaking = false;
       return false;
+    }
+  };
+
+  const playClipOnSharedAudio = (
+    clipUrl: string,
+    fallbackText: string,
+    token: number,
+    callbacks?: TtsCallbacks
+  ): boolean => {
+    const audio = getSharedAudio();
+    if (!audio) {
+      return speakWithSynthesis(fallbackText, token, callbacks);
+    }
+
+    try {
+      let didStart = false;
+      let settled = false;
+      const finish = (isError: boolean) => {
+        if (settled || playToken !== token) return;
+        settled = true;
+        clearWatchdogs();
+        speaking = false;
+        if (isError) {
+          speakWithSynthesis(fallbackText, token, callbacks);
+        } else {
+          callbacks?.onEnd?.();
+        }
+      };
+
+      audio.onplaying = () => {
+        if (playToken !== token || settled) return;
+        didStart = true;
+        if (startWatchdog) {
+          clearTimeout(startWatchdog);
+          startWatchdog = null;
+        }
+        speaking = true;
+        callbacks?.onStart?.();
+      };
+      audio.onended = () => {
+        finish(false);
+      };
+      audio.onerror = () => {
+        finish(true);
+      };
+
+      const isSameLoadedClip = activeClipUrl === clipUrl && audio.readyState >= 2;
+      if (isSameLoadedClip) {
+        // Same affirmation repeating across rounds 2..5: rewind immediately without reloading
+        audio.currentTime = 0;
+      } else {
+        activeClipUrl = clipUrl;
+        audio.src = clipUrl;
+        audio.load();
+      }
+      speaking = true;
+
+      // Safety watchdogs prevent Auto-Flow from ever stalling if iOS suspends audio mid-session
+      startWatchdog = setTimeout(() => {
+        if (!didStart && playToken === token && !settled) {
+          finish(true);
+        }
+      }, 3500);
+      maxWatchdog = setTimeout(() => {
+        if (playToken === token && !settled) {
+          finish(false);
+        }
+      }, 15000);
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          finish(true);
+        });
+      }
+      return true;
+    } catch {
+      clearWatchdogs();
+      return speakWithSynthesis(fallbackText, token, callbacks);
     }
   };
 
@@ -546,7 +684,7 @@ export function createWebTtsAdapter(): TtsAdapter {
     isSpeaking() {
       return (
         speaking ||
-        Boolean(activeAudio && !activeAudio.paused) ||
+        Boolean(sharedAudio && !sharedAudio.paused && !sharedAudio.ended) ||
         (typeof window !== 'undefined' &&
           'speechSynthesis' in window &&
           Boolean(window.speechSynthesis.speaking))
@@ -559,43 +697,8 @@ export function createWebTtsAdapter(): TtsAdapter {
       const token = playToken;
 
       const clipUrl = getCuratedAffirmationAudioUrl(text);
-      if (clipUrl && typeof Audio !== 'undefined') {
-        try {
-          const audio = new Audio(clipUrl);
-          audio.preload = 'auto';
-          activeAudio = audio;
-          speaking = true;
-
-          audio.onplaying = () => {
-            if (playToken !== token) return;
-            speaking = true;
-            callbacks?.onStart?.();
-          };
-          audio.onended = () => {
-            if (playToken !== token) return;
-            activeAudio = null;
-            speaking = false;
-            callbacks?.onEnd?.();
-          };
-          audio.onerror = () => {
-            if (playToken !== token) return;
-            activeAudio = null;
-            speakWithSynthesis(text, token, callbacks);
-          };
-
-          const playPromise = audio.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {
-              if (playToken !== token) return;
-              activeAudio = null;
-              speakWithSynthesis(text, token, callbacks);
-            });
-          }
-          return true;
-        } catch {
-          activeAudio = null;
-          return speakWithSynthesis(text, token, callbacks);
-        }
+      if (clipUrl) {
+        return playClipOnSharedAudio(clipUrl, text, token, callbacks);
       }
 
       return speakWithSynthesis(text, token, callbacks);
@@ -607,58 +710,23 @@ export function createWebTtsAdapter(): TtsAdapter {
       playToken += 1;
       const token = playToken;
 
-      if (typeof Audio !== 'undefined') {
-        try {
-          const audio = new Audio(spec.url);
-          audio.preload = 'auto';
-          activeAudio = audio;
-          speaking = true;
-
-          audio.onplaying = () => {
-            if (playToken !== token) return;
-            speaking = true;
-            callbacks?.onStart?.();
-          };
-          audio.onended = () => {
-            if (playToken !== token) return;
-            activeAudio = null;
-            speaking = false;
-            callbacks?.onEnd?.();
-          };
-          audio.onerror = () => {
-            if (playToken !== token) return;
-            activeAudio = null;
-            speakWithSynthesis(spec.fallbackText, token, callbacks);
-          };
-
-          const playPromise = audio.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {
-              if (playToken !== token) return;
-              activeAudio = null;
-              speakWithSynthesis(spec.fallbackText, token, callbacks);
-            });
-          }
-          return true;
-        } catch {
-          activeAudio = null;
-        }
-      }
-
-      return speakWithSynthesis(spec.fallbackText, token, callbacks);
+      return playClipOnSharedAudio(spec.url, spec.fallbackText, token, callbacks);
     },
     cancel() {
       playToken += 1;
+      clearWatchdogs();
       activeUtterance = null;
       speaking = false;
-      if (activeAudio) {
+      if (sharedAudio) {
         try {
-          activeAudio.pause();
-          activeAudio.currentTime = 0;
+          sharedAudio.onplaying = null;
+          sharedAudio.onended = null;
+          sharedAudio.onerror = null;
+          sharedAudio.pause();
+          sharedAudio.currentTime = 0;
         } catch {
-          // Ignore pause errors
+          // Ignore pause/seek errors when not yet loaded
         }
-        activeAudio = null;
       }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {

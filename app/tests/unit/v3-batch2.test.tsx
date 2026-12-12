@@ -204,4 +204,24 @@ describe('V3 Batch 2 — Hands-Free Auto · Listen, Soft Crystal Chimes & Minima
     await user.click(screen.getByRole('button', { name: /replay quick screen guide/i }));
     expect(screen.getByTestId('ritual-walkthrough')).toBeInTheDocument();
   });
+
+  it('keeps focus inside the Sound & Pace focus-note input across every keystroke (no focus steal)', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    useAppStore.setState((s) => ({
+      data: { ...s.data, ritualTourSeen: true, skipDndTip: true },
+    }));
+    useAppStore.getState().beginRitual(false);
+
+    render(<RitualScreen />);
+    await user.click(screen.getByRole('button', { name: /sound, music and custom affirmations/i }));
+    await user.click(screen.getByText(/personalize today’s wording/i));
+
+    const input = screen.getByPlaceholderText(/starting a calm morning before work/i);
+    await user.click(input);
+    await user.type(input, 'calm focus before my presentation');
+
+    expect(input).toHaveValue('calm focus before my presentation');
+    expect(document.activeElement).toBe(input);
+  });
 });

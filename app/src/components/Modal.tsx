@@ -35,6 +35,8 @@ function useIsMobileSheet(): boolean {
 export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const isMobile = useIsMobileSheet();
 
   useEffect(() => {
@@ -42,17 +44,20 @@ export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
     previousFocusRef.current = document.activeElement as HTMLElement | null;
 
     const dialog = dialogRef.current;
-    const focusables = dialog?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-    if (focusables && focusables.length > 0) {
-      focusables[0].focus();
-    } else {
-      dialog?.focus();
+    // Only move initial focus into the dialog when opening — never steal focus from an input inside it
+    if (dialog && !dialog.contains(document.activeElement)) {
+      const focusables = dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        dialog.focus();
+      }
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key === 'Tab' && dialog) {
@@ -75,7 +80,7 @@ export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (IS_TEST_ENV) {
     if (!isOpen) return null;

@@ -1,7 +1,7 @@
 # Status
 
 ## Resume Point (Next Session)
-- **Last Saved:** 12 Dec 2026 — Apple/Linear-grade **Motion Design System** (`motion` / `motion.dev`, centralized physics tokens, shared-layout `layoutId` pills, iOS spring bottom sheets, morphing walkthrough spotlight, directional onboarding glides, `motion-vendor` split), iPhone 13 Safari QA fixes, and 11-page Behance Case Study PDF + Figma Auto-Layout HTML merged into `master` and pushed to GitHub (`creativesahil99/seed-of-affirmation`) → auto-deploying live to `https://seedofaffirmation.netlify.app`.
+- **Last Saved:** 12 Dec 2026 — Fixed iPhone 13 Auto-Flow round 2–5 stall (reusing one unlocked `HTMLAudioElement` across Coach + Rounds 1–5 + Bloom with instant clip rewind & anti-stall watchdogs in `speechAdapter.ts`) and fixed Modal `<input>` focus-stealing on keystroke (`Modal.tsx` ref-stabilized `onClose` + clearer *"Personalize today’s wording"* copy in `RitualScreen.tsx`); verified **73/73** tests, `vite build`, and Android/iOS Capacitor sync, committed locally and ready to push to Netlify.
 - **Live Site (Netlify):** `https://seedofaffirmation.netlify.app` — **Live on `master@bcec9ef`** (12 Dec 2026) via Continuous Deployment from private GitHub repo `creativesahil99/seed-of-affirmation` (`netlify.toml` auto-builds `app/` → `app/dist/` with `no-cache` PWA headers and security headers).
 - **V3 Progress:**
   - [x] **V3 Research, Interactive Preview & 8-Page Case Study PDF (Part I):** Saved in `docs/V3_UX_PLAN.md` and `docs/case-study/Seed-of-Affirmation-V3-Product-Design-Case-Study-Part1.pdf` (`docs/case-study/v3-interactive-preview.html`).

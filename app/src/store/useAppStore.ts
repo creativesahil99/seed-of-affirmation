@@ -397,8 +397,10 @@ export const useAppStore = create<AppStore>((set, get) => {
     });
     ttsGuardUntilMs = isMuted ? 0 : Number.MAX_SAFE_INTEGER;
 
+    let enteredPause = false;
     const enterMentalRepeatPause = () => {
-      if (autoFlowToken !== token || !get().autoFlowActive) return;
+      if (enteredPause || autoFlowToken !== token || !get().autoFlowActive) return;
+      enteredPause = true;
       const pauseMs = (get().data.autoPauseSeconds || 4) * 1000;
       ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
       set({
@@ -1396,8 +1398,10 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
 
+      let began = false;
       const beginRounds = () => {
-        if (autoFlowToken !== token || !get().autoFlowActive) return;
+        if (began || autoFlowToken !== token || !get().autoFlowActive) return;
+        began = true;
         scheduleAutoFlow(token, 450, () => runAutoFlowRound(token));
       };
 
