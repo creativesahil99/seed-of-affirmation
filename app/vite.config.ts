@@ -55,6 +55,10 @@ export default defineConfig({
               test: /node_modules[\\/]@?firebase/,
             },
             {
+              name: 'motion-vendor',
+              test: /node_modules[\\/](motion|framer-motion)/,
+            },
+            {
               name: 'react-vendor',
               test: /node_modules[\\/](react|react-dom|scheduler|zustand|zod|idb)/,
             },

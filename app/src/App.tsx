@@ -15,6 +15,7 @@ import { CelebrateScreen } from './features/ritual/CelebrateScreen';
 import { IntentionScreen } from './features/ritual/IntentionScreen';
 import { PlantingScreen } from './features/ritual/PlantingScreen';
 import { RitualScreen } from './features/ritual/RitualScreen';
+import { MotionProvider } from './motion/MotionPrimitives';
 import { useAppStore } from './store/useAppStore';
 
 export function App() {
@@ -105,7 +106,11 @@ export function App() {
   }, [checkForegroundReminder, bumpClockTick]);
 
   if (!hydrated) {
-    return <BrandPreloader ready={false} motionEnabled={motion} />;
+    return (
+      <MotionProvider enabled={motion}>
+        <BrandPreloader ready={false} motionEnabled={motion} />
+      </MotionProvider>
+    );
   }
 
   const screen = (() => {
@@ -135,7 +140,7 @@ export function App() {
   })();
 
   return (
-    <>
+    <MotionProvider enabled={motion}>
       <AppShell footer={import.meta.env.DEV ? <DevTools /> : null}>
         {screen}
         <PwaUpdateBanner />
@@ -143,7 +148,7 @@ export function App() {
       <BrandPreloader ready={hydrated} motionEnabled={motion} />
       <AppModals />
       <Toast />
-    </>
+    </MotionProvider>
   );
 }
 

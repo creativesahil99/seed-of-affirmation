@@ -1,7 +1,10 @@
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { Modal } from '../../components/Modal';
+import { IS_TEST_ENV } from '../../motion/MotionPrimitives';
+import { SPRINGS, TRANSITIONS } from '../../motion/tokens';
 import {
   AFFIRMATION_TONES,
   getAffirmationOrigin,
@@ -259,7 +262,19 @@ export function RitualScreen() {
           <div className="ritual-v3-quote-block">
             <div className="ritual-v3-status-row">{renderStatusPill()}</div>
 
-            <h2 className="ritual-v3-quote">“{quote}”</h2>
+            {IS_TEST_ENV ? (
+              <h2 className="ritual-v3-quote">“{quote}”</h2>
+            ) : (
+              <motion.h2
+                key={quote}
+                className="ritual-v3-quote"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={TRANSITIONS.quoteSwap}
+              >
+                “{quote}”
+              </motion.h2>
+            )}
 
             <div className="ritual-v3-subline">
               {n === 0 && !autoFlowActive && !guidedActive ? (
@@ -289,13 +304,23 @@ export function RitualScreen() {
                 const isDone = idx < repInCurrent;
                 const isActive = idx === repInCurrent && autoFlowActive;
                 const isJustCompleted = idx === repInCurrent - 1 && repPulse > 0;
-                return (
+                return IS_TEST_ENV ? (
                   <span
                     key={`${idx}-${isJustCompleted ? repPulse : 'steady'}`}
                     className={`ritual-v3-dot ${isDone ? 'done' : ''} ${isActive ? 'breathing' : ''} ${isJustCompleted ? 'done-pop' : ''}`}
                   >
                     {isDone ? <Icon name="check" /> : idx + 1}
                   </span>
+                ) : (
+                  <motion.span
+                    key={`${idx}-${isJustCompleted ? repPulse : 'steady'}`}
+                    className={`ritual-v3-dot ${isDone ? 'done' : ''} ${isActive ? 'breathing' : ''}`}
+                    initial={isJustCompleted ? { scale: 0.72 } : false}
+                    animate={{ scale: 1 }}
+                    transition={SPRINGS.tactile}
+                  >
+                    {isDone ? <Icon name="check" /> : idx + 1}
+                  </motion.span>
                 );
               })}
             </div>
@@ -310,7 +335,17 @@ export function RitualScreen() {
                 className={isAutoMode ? 'active' : undefined}
                 onClick={() => handleModeSwitch('auto')}
               >
-                <Icon name="headphones" /> Auto · Listen
+                {isAutoMode && !IS_TEST_ENV ? (
+                  <motion.span
+                    layoutId="ritual-mode-pill"
+                    className="ritual-mode-pill"
+                    aria-hidden="true"
+                    transition={SPRINGS.snappy}
+                  />
+                ) : null}
+                <span className="ritual-mode-label">
+                  <Icon name="headphones" /> Auto · Listen
+                </span>
               </button>
               <button
                 type="button"
@@ -319,7 +354,17 @@ export function RitualScreen() {
                 className={!isAutoMode ? 'active' : undefined}
                 onClick={() => handleModeSwitch('touch')}
               >
-                <Icon name="touch" /> Touch Count
+                {!isAutoMode && !IS_TEST_ENV ? (
+                  <motion.span
+                    layoutId="ritual-mode-pill"
+                    className="ritual-mode-pill"
+                    aria-hidden="true"
+                    transition={SPRINGS.snappy}
+                  />
+                ) : null}
+                <span className="ritual-mode-label">
+                  <Icon name="touch" /> Touch Count
+                </span>
               </button>
             </div>
 

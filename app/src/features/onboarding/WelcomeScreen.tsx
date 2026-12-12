@@ -1,6 +1,9 @@
+import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
+import { IS_TEST_ENV } from '../../motion/MotionPrimitives';
+import { DURATIONS, EASINGS } from '../../motion/tokens';
 import {
   AFFIRMATION_TONES,
   getAffirmationOrigin,
@@ -42,6 +45,11 @@ export function WelcomeScreen() {
   const toggleSound = useAppStore((s) => s.toggleSound);
 
   const [step, setStep] = useState<OnboardingStep>(0);
+  const [stepDir, setStepDir] = useState<1 | -1>(1);
+  const goToStep = (next: OnboardingStep) => {
+    setStepDir(next >= step ? 1 : -1);
+    setStep(next);
+  };
   const [displayName, setDisplayName] = useState(data.displayName || data.profile?.name || '');
   const [intention, setIntention] = useState<IntentionKey>(data.intention);
   const [tone, setTone] = useState<AffirmationTone>(data.tone);
@@ -98,7 +106,7 @@ export function WelcomeScreen() {
             day by day.
           </p>
           <div className="welcome-actions">
-            <Button variant="blue" onClick={() => setStep(1)}>
+            <Button variant="blue" onClick={() => goToStep(1)}>
               Plant my first seed <Icon name="arrow" />
             </Button>
             <Button variant="text" onClick={() => beginRitual(false)}>
@@ -121,7 +129,7 @@ export function WelcomeScreen() {
           type="button"
           className="onboarding-back"
           aria-label="Previous step"
-          onClick={() => setStep((s) => Math.max(0, s - 1) as OnboardingStep)}
+          onClick={() => goToStep(Math.max(0, step - 1) as OnboardingStep)}
         >
           ← Back
         </button>
@@ -155,7 +163,13 @@ export function WelcomeScreen() {
       </div>
 
       {step === 1 ? (
-        <div className="onboarding-stage ob-step-reveal">
+        <motion.div
+          key="ob-step-1"
+          className="onboarding-stage"
+          initial={IS_TEST_ENV ? false : { opacity: 0, x: stepDir * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: DURATIONS.base, ease: EASINGS.editorial }}
+        >
           <div className="onboarding-pot-wrap">
             <SeedInviteVisual />
           </div>
@@ -179,20 +193,26 @@ export function WelcomeScreen() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    setStep(2);
+                    goToStep(2);
                   }
                 }}
               />
             </label>
-            <Button variant="blue" fullWidth onClick={() => setStep(2)}>
+            <Button variant="blue" fullWidth onClick={() => goToStep(2)}>
               Continue <Icon name="arrow" />
             </Button>
           </div>
-        </div>
+        </motion.div>
       ) : null}
 
       {step === 2 ? (
-        <div className="onboarding-stage ob-step-reveal">
+        <motion.div
+          key="ob-step-2"
+          className="onboarding-stage"
+          initial={IS_TEST_ENV ? false : { opacity: 0, x: stepDir * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: DURATIONS.base, ease: EASINGS.editorial }}
+        >
           <FocusNurtureVisual intention={intention} />
           <div className="card onboarding-card">
             <div className="onboarding-head">
@@ -222,15 +242,21 @@ export function WelcomeScreen() {
                 );
               })}
             </div>
-            <Button variant="blue" fullWidth onClick={() => setStep(3)}>
+            <Button variant="blue" fullWidth onClick={() => goToStep(3)}>
               Continue <Icon name="arrow" />
             </Button>
           </div>
-        </div>
+        </motion.div>
       ) : null}
 
       {step === 3 ? (
-        <div className="onboarding-stage ob-step-reveal">
+        <motion.div
+          key="ob-step-3"
+          className="onboarding-stage"
+          initial={IS_TEST_ENV ? false : { opacity: 0, x: stepDir * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: DURATIONS.base, ease: EASINGS.editorial }}
+        >
           <div className="card onboarding-card">
             <div className="onboarding-head">
               <div className="eyebrow">Question 3 of 5</div>
@@ -311,15 +337,21 @@ export function WelcomeScreen() {
               <p className="onboarding-preview-line">“{previewQuote}”</p>
             </div>
 
-            <Button variant="blue" fullWidth onClick={() => setStep(4)}>
+            <Button variant="blue" fullWidth onClick={() => goToStep(4)}>
               Continue <Icon name="arrow" />
             </Button>
           </div>
-        </div>
+        </motion.div>
       ) : null}
 
       {step === 4 ? (
-        <div className="onboarding-stage ob-step-reveal">
+        <motion.div
+          key="ob-step-4"
+          className="onboarding-stage"
+          initial={IS_TEST_ENV ? false : { opacity: 0, x: stepDir * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: DURATIONS.base, ease: EASINGS.editorial }}
+        >
           <PracticeModeVisual mode={preferredMode} />
           <div className="card onboarding-card">
             <div className="onboarding-head">
@@ -368,15 +400,21 @@ export function WelcomeScreen() {
               </button>
             </div>
 
-            <Button variant="blue" fullWidth onClick={() => setStep(5)}>
+            <Button variant="blue" fullWidth onClick={() => goToStep(5)}>
               Continue <Icon name="arrow" />
             </Button>
           </div>
-        </div>
+        </motion.div>
       ) : null}
 
       {step === 5 ? (
-        <div className="onboarding-stage ob-step-reveal">
+        <motion.div
+          key="ob-step-5"
+          className="onboarding-stage"
+          initial={IS_TEST_ENV ? false : { opacity: 0, x: stepDir * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: DURATIONS.base, ease: EASINGS.editorial }}
+        >
           <div className="card onboarding-card">
             <div className="onboarding-head">
               <div className="eyebrow">Question 5 of 5</div>
@@ -441,7 +479,7 @@ export function WelcomeScreen() {
               fullWidth
               onClick={() => {
                 setReminderEnabled(true);
-                setStep(6);
+                goToStep(6);
               }}
             >
               Save reminder &amp; continue
@@ -451,18 +489,24 @@ export function WelcomeScreen() {
                 fullWidth
                 onClick={() => {
                   setReminderEnabled(false);
-                  setStep(6);
+                  goToStep(6);
                 }}
               >
                 Maybe later
               </Button>
             </div>
           </div>
-        </div>
+        </motion.div>
       ) : null}
 
       {step === 6 ? (
-        <div className="card onboarding-card">
+        <motion.div
+          key="ob-step-6"
+          className="card onboarding-card"
+          initial={IS_TEST_ENV ? false : { opacity: 0, scale: 0.98, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: DURATIONS.base, ease: EASINGS.editorial }}
+        >
           <div className="center">
             <div className="eyebrow">Your seed is ready</div>
             <h2 className="mt">Welcome, {greetingName}.</h2>
@@ -503,7 +547,7 @@ export function WelcomeScreen() {
               About 1 minute · 30 free garden spaces · Zero signup needed
             </p>
           </div>
-        </div>
+        </motion.div>
       ) : null}
     </section>
   );

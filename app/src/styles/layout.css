@@ -48,6 +48,7 @@
 }
 
 .nav button {
+  position: relative;
   background: none;
   border: 0;
   display: flex;
@@ -66,7 +67,27 @@
   color: var(--green);
 }
 
-.nav button:hover {
+.nav button.active:has(.nav-active-pill) {
+  background: transparent;
+}
+
+.nav-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: var(--green-soft);
+  z-index: 0;
+}
+
+.nav-item-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav button:hover:not(.active) {
   background: var(--green-soft-hover);
 }
 
@@ -283,7 +304,26 @@
     color: var(--green);
     font-weight: 750;
   }
-  .mobile-nav button.active .icon {
+  .mobile-nav-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 28px;
+  }
+  .mobile-nav-icon-wrap .icon {
+    position: relative;
+    z-index: 1;
+  }
+  .mobile-nav-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    background: var(--green-soft);
+    z-index: 0;
+  }
+  .mobile-nav button.active .mobile-nav-icon-wrap:not(:has(.mobile-nav-pill)) .icon {
     background: var(--green-soft);
     border-radius: 8px;
     box-sizing: content-box;

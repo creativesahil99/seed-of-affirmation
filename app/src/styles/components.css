@@ -1318,6 +1318,7 @@
 }
 
 .ritual-v3-mode-switch button {
+  position: relative;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -1330,7 +1331,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: color var(--dur-fast) var(--ease-calm);
 }
 
 .ritual-v3-mode-switch button .icon {
@@ -1342,6 +1343,29 @@
   background: var(--white);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(32, 55, 46, 0.1);
+}
+
+.ritual-v3-mode-switch button.active:has(.ritual-mode-pill) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.ritual-mode-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 1px 4px rgba(32, 55, 46, 0.11);
+  z-index: 0;
+}
+
+.ritual-mode-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .ritual-v3-touch-row {
@@ -2229,6 +2253,13 @@
   place-items: center;
   padding: 20px;
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-backdrop.modal-backdrop-sheet {
+  align-items: end;
+  justify-items: stretch;
+  padding: 0;
 }
 
 .modal {
@@ -2240,6 +2271,25 @@
   max-height: 90vh;
   max-height: 90dvh;
   overflow: auto;
+  box-shadow: 0 24px 60px rgba(20, 40, 29, 0.18);
+}
+
+.modal.modal-sheet {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 26px 26px 0 0;
+  padding: 12px 18px calc(22px + env(safe-area-inset-bottom));
+  max-height: 88dvh;
+  box-shadow: 0 -12px 42px rgba(20, 40, 29, 0.18);
+}
+
+.modal-sheet-handle {
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d5ddd2;
+  margin: 0 auto 12px;
 }
 
 .modal-close {

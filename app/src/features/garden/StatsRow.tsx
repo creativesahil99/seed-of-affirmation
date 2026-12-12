@@ -1,4 +1,5 @@
 import { computeCurrentStreak, getEffectiveDateKey } from '../../domain/calendar';
+import { StaggerGroup, StaggerItem } from '../../motion/MotionPrimitives';
 import { useAppStore } from '../../store/useAppStore';
 
 export function StatsRow() {
@@ -8,19 +9,19 @@ export function StatsRow() {
   const daysOfCare = Object.keys(data.sessions).length;
 
   return (
-    <div className="statrow">
-      <div className="stat">
+    <StaggerGroup className="statrow">
+      <StaggerItem className="stat">
         <strong>{data.plants.length}</strong>
         <small>Plants grown</small>
-      </div>
-      <div className="stat">
+      </StaggerItem>
+      <StaggerItem className="stat">
         <strong>{currentStreak}</strong>
         <small>Day streak</small>
-      </div>
-      <div className="stat">
+      </StaggerItem>
+      <StaggerItem className="stat">
         <strong>{daysOfCare}</strong>
         <small>Days of care</small>
-      </div>
-    </div>
+      </StaggerItem>
+    </StaggerGroup>
   );
 }

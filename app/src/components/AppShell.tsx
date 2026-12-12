@@ -1,7 +1,10 @@
+import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { formatDisplayDate, getEffectiveDate } from '../domain/calendar';
 import { resolveEffectiveLighting } from '../domain/garden';
 import type { AppView } from '../domain/types';
+import { IS_TEST_ENV } from '../motion/MotionPrimitives';
+import { DURATIONS, EASINGS, SPRINGS } from '../motion/tokens';
 import { useAppStore } from '../store/useAppStore';
 import { Icon, type IconName } from './Icons';
 import { Logo } from './Logo';
@@ -73,8 +76,18 @@ export function AppShell({
                 aria-current={active ? 'page' : undefined}
                 onClick={() => handleNavClick(item.view)}
               >
-                <Icon name={item.icon} />
-                <span>{item.desktopLabel}</span>
+                {active && !IS_TEST_ENV ? (
+                  <motion.span
+                    layoutId="desktop-nav-pill"
+                    className="nav-active-pill"
+                    aria-hidden="true"
+                    transition={SPRINGS.snappy}
+                  />
+                ) : null}
+                <span className="nav-item-content">
+                  <Icon name={item.icon} />
+                  <span>{item.desktopLabel}</span>
+                </span>
               </button>
             );
           })}
@@ -102,9 +115,21 @@ export function AppShell({
           </span>
         </header>
 
-        <div key={view} className="view-reveal">
-          {children}
-        </div>
+        {IS_TEST_ENV ? (
+          <div key={view} className="view-reveal">
+            {children}
+          </div>
+        ) : (
+          <motion.div
+            key={view}
+            className="view-reveal"
+            initial={view === 'ritual' ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={view === 'ritual' ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            transition={{ duration: DURATIONS.fast, ease: EASINGS.editorial }}
+          >
+            {children}
+          </motion.div>
+        )}
         {footer}
       </main>
 
@@ -119,7 +144,17 @@ export function AppShell({
               aria-current={active ? 'page' : undefined}
               onClick={() => handleNavClick(item.view)}
             >
-              <Icon name={item.icon} />
+              <span className="mobile-nav-icon-wrap">
+                {active && !IS_TEST_ENV ? (
+                  <motion.span
+                    layoutId="mobile-nav-pill"
+                    className="mobile-nav-pill"
+                    aria-hidden="true"
+                    transition={SPRINGS.snappy}
+                  />
+                ) : null}
+                <Icon name={item.icon} />
+              </span>
               <span>{item.mobileLabel}</span>
             </button>
           );

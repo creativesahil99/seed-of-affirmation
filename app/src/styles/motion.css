@@ -117,31 +117,20 @@
   animation: pulse 1.5s infinite;
 }
 
-/* Tactile ease-in / ease-out micro-interactions & top-down state reveals */
-/* Note: never use `both`/`forwards` on container transforms so fixed-position ancestors stay clean */
-.view-reveal,
-.ob-step-reveal {
-  animation: viewRevealDown 240ms cubic-bezier(0.22, 1, 0.36, 1);
+/* Tactile press feedback & botanical shimmer (page/modal/sheet/tour choreography owned by motion.dev) */
+.shimmer-skeleton {
+  background: linear-gradient(90deg, #edf2ea 25%, #f7f9f5 50%, #edf2ea 75%);
+  background-size: 200% 100%;
+  animation: shimmerSweep 1.4s ease-in-out infinite;
 }
 
-.main-ritual .view-reveal {
-  animation: backdropFadeIn 220ms ease-out;
-}
-
-.modal-backdrop {
-  animation: backdropFadeIn 200ms ease-out;
-}
-
-.modal {
-  animation: modalRevealDown 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.tour-card {
-  animation: modalRevealDown 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.toast {
-  animation: toastRiseIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes shimmerSweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 .btn,
@@ -157,12 +146,12 @@
 .nav button,
 .mobile-nav button {
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease-out,
-    border-color 180ms ease-out,
-    color 180ms ease-out,
-    box-shadow 180ms ease-out,
-    filter 150ms ease-out;
+    transform var(--dur-instant) var(--ease-editorial),
+    background-color var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm),
+    color var(--dur-fast) var(--ease-calm),
+    box-shadow var(--dur-fast) var(--ease-calm),
+    filter var(--dur-instant) var(--ease-calm);
 }
 
 .btn:active:not(:disabled),
@@ -176,56 +165,7 @@
 .onboarding-option:active:not(:disabled),
 .scene-tools button:active:not(:disabled),
 .mobile-nav button:active:not(:disabled) {
-  transform: scale(0.965);
-}
-
-.mobile-nav button .icon {
-  transition:
-    background-color 200ms ease-out,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes viewRevealDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes backdropFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modalRevealDown {
-  from {
-    opacity: 0;
-    transform: translateY(-14px) scale(0.975);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes toastRiseIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 10px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  transform: scale(0.97);
 }
 
 /* Motion disabled via user setting */

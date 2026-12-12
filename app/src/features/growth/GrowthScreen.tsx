@@ -13,6 +13,7 @@ import {
   getMaxLandIndex,
   getPlantsForLand,
 } from '../../domain/garden';
+import { ScrollReveal } from '../../motion/MotionPrimitives';
 import { useAppStore } from '../../store/useAppStore';
 import { PlantMiniIcon } from '../garden/FlowerSvg';
 import { StatsRow } from '../garden/StatsRow';
@@ -128,9 +129,10 @@ export function GrowthScreen() {
         <div className="stack">
           <StatsRow />
 
-          <section className="card">
-            <div className="between">
-              <h3>Plant collection</h3>
+          <ScrollReveal delay={0.05}>
+            <section className="card">
+              <div className="between">
+                <h3>Plant collection</h3>
               <span className="small">
                 Garden {landIndex + 1} · {landPlants.length}/{GARDEN_CAPACITY_PER_LAND}
               </span>
@@ -184,7 +186,8 @@ export function GrowthScreen() {
                 </Button>
               </div>
             ) : null}
-          </section>
+            </section>
+          </ScrollReveal>
         </div>
       </div>
     </>

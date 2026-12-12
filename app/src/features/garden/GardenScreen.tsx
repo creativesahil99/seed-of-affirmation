@@ -12,6 +12,7 @@ import {
   resolveEffectiveLighting,
 } from '../../domain/garden';
 import { isGardenFull, isTodayComplete } from '../../domain/ritual';
+import { ScrollReveal } from '../../motion/MotionPrimitives';
 import { useAppStore } from '../../store/useAppStore';
 import { GardenIllustration } from './GardenIllustration';
 import { StatsRow } from './StatsRow';
@@ -160,8 +161,9 @@ export function GardenScreen() {
         <div className="stack">
           <StatsRow />
 
-          <section className="card">
-            <div className="eyebrow">Today’s ritual</div>
+          <ScrollReveal delay={0.04}>
+            <section className="card">
+              <div className="eyebrow">Today’s ritual</div>
             <h2 className="mt">{done ? 'You showed up today.' : 'Grow a new seed.'}</h2>
             <p className="mt">
               {done
@@ -192,10 +194,12 @@ export function GardenScreen() {
                 </div>
               </>
             ) : null}
-          </section>
+            </section>
+          </ScrollReveal>
 
-          <section className="card">
-            <div className="eyebrow">Garden care</div>
+          <ScrollReveal delay={0.08}>
+            <section className="card">
+              <div className="eyebrow">Garden care</div>
             <h3 className="mt">
               {thirsty ? 'Your garden is resting.' : 'Your garden is doing well.'}
             </h3>
@@ -218,7 +222,8 @@ export function GardenScreen() {
             {data.reminder ? (
               <p className="small mt">Reminder preference: {data.reminder}</p>
             ) : null}
-          </section>
+            </section>
+          </ScrollReveal>
         </div>
       </div>
     </>

@@ -1,6 +1,9 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icons';
+import { IS_TEST_ENV } from '../../motion/MotionPrimitives';
+import { DURATIONS, EASINGS, SPRINGS, TRANSITIONS } from '../../motion/tokens';
 
 export type WalkthroughTargetId = 'intention' | 'mute' | 'tune' | 'autoflow';
 
@@ -121,8 +124,6 @@ export function RitualWalkthrough({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onComplete]);
 
-  if (!isOpen) return null;
-
   const isLast = stepIndex === STEPS.length - 1;
   const margin = 14;
   const cardWidth = Math.min(312, Math.max(248, viewport.width - margin * 2));
@@ -159,93 +160,186 @@ export function RitualWalkthrough({
 
   const spotlightPad = step.placement === 'above' ? 6 : 5;
 
-  const content = (
-    <div
-      className="tour-layer"
-      role="dialog"
-      aria-modal="false"
-      aria-label="Quick ritual walkthrough"
-      data-testid="ritual-walkthrough"
-    >
+  if (IS_TEST_ENV) {
+    if (!isOpen) return null;
+    const testLayer = (
       <div
-        className={rect ? 'tour-scrim' : 'tour-scrim fallback'}
-        onClick={onComplete}
-        aria-hidden="true"
-      />
-
-      {rect ? (
-        <div
-          className="tour-spotlight"
-          aria-hidden="true"
-          style={{
-            left: `${rect.left - spotlightPad}px`,
-            top: `${rect.top - spotlightPad}px`,
-            width: `${rect.width + spotlightPad * 2}px`,
-            height: `${rect.height + spotlightPad * 2}px`,
-            borderRadius: `${step.radius}px`,
-          }}
-        />
-      ) : null}
-
-      <div
-        key={step.target}
-        className={`tour-card tour-${step.placement}`}
-        style={cardStyle}
+        className="tour-layer"
+        role="dialog"
+        aria-modal="false"
+        aria-label="Quick ritual walkthrough"
+        data-testid="ritual-walkthrough"
       >
+        <div
+          className={rect ? 'tour-scrim' : 'tour-scrim fallback'}
+          onClick={onComplete}
+          aria-hidden="true"
+        />
         {rect ? (
-          <span
-            className="tour-caret"
+          <div
+            className="tour-spotlight"
             aria-hidden="true"
-            style={{ left: `${arrowLeft}px` }}
+            style={{
+              left: `${rect.left - spotlightPad}px`,
+              top: `${rect.top - spotlightPad}px`,
+              width: `${rect.width + spotlightPad * 2}px`,
+              height: `${rect.height + spotlightPad * 2}px`,
+              borderRadius: `${step.radius}px`,
+            }}
           />
         ) : null}
-
-        <div className="tour-head">
-          <span className="tour-step-pill">
-            Step {stepIndex + 1} of {STEPS.length}
-          </span>
-          <button
-            type="button"
-            className="tour-close-btn"
-            aria-label="Close walkthrough"
-            onClick={onComplete}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-
-        <h3 className="tour-title">{step.title}</h3>
-        <p className="tour-body">{step.body}</p>
-
-        <div className="tour-foot">
-          <div className="tour-dots" aria-hidden="true">
-            {STEPS.map((s, idx) => (
-              <i key={s.target} className={idx === stepIndex ? 'active' : undefined} />
-            ))}
-          </div>
-
-          <div className="tour-actions">
-            <button type="button" className="tour-skip" onClick={onComplete}>
-              Skip
-            </button>
+        <div className={`tour-card tour-${step.placement}`} style={cardStyle}>
+          {rect ? (
+            <span className="tour-caret" aria-hidden="true" style={{ left: `${arrowLeft}px` }} />
+          ) : null}
+          <div className="tour-head">
+            <span className="tour-step-pill">
+              Step {stepIndex + 1} of {STEPS.length}
+            </span>
             <button
               type="button"
-              className="tour-next"
-              onClick={() => {
-                if (isLast) {
-                  onComplete();
-                } else {
-                  setStepIndex((idx) => idx + 1);
-                }
-              }}
+              className="tour-close-btn"
+              aria-label="Close walkthrough"
+              onClick={onComplete}
             >
-              {isLast ? 'Got it' : 'Next'}
+              <Icon name="close" />
             </button>
+          </div>
+          <h3 className="tour-title">{step.title}</h3>
+          <p className="tour-body">{step.body}</p>
+          <div className="tour-foot">
+            <div className="tour-dots" aria-hidden="true">
+              {STEPS.map((s, idx) => (
+                <i key={s.target} className={idx === stepIndex ? 'active' : undefined} />
+              ))}
+            </div>
+            <div className="tour-actions">
+              <button type="button" className="tour-skip" onClick={onComplete}>
+                Skip
+              </button>
+              <button
+                type="button"
+                className="tour-next"
+                onClick={() => {
+                  if (isLast) onComplete();
+                  else setStepIndex((idx) => idx + 1);
+                }}
+              >
+                {isLast ? 'Got it' : 'Next'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    );
+    return typeof document !== 'undefined' ? createPortal(testLayer, document.body) : testLayer;
+  }
+
+  const animatedLayer = (
+    <AnimatePresence>
+      {isOpen ? (
+        <motion.div
+          key="tour-layer"
+          className="tour-layer"
+          role="dialog"
+          aria-modal="false"
+          aria-label="Quick ritual walkthrough"
+          data-testid="ritual-walkthrough"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={TRANSITIONS.backdrop}
+        >
+          <div
+            className={rect ? 'tour-scrim' : 'tour-scrim fallback'}
+            onClick={onComplete}
+            aria-hidden="true"
+          />
+
+          {rect ? (
+            <motion.div
+              className="tour-spotlight"
+              aria-hidden="true"
+              initial={false}
+              animate={{
+                left: rect.left - spotlightPad,
+                top: rect.top - spotlightPad,
+                width: rect.width + spotlightPad * 2,
+                height: rect.height + spotlightPad * 2,
+                borderRadius: step.radius,
+              }}
+              transition={SPRINGS.gentle}
+            />
+          ) : null}
+
+          <motion.div
+            key={step.target}
+            className={`tour-card tour-${step.placement}`}
+            style={cardStyle}
+            initial={{
+              opacity: 0,
+              y: step.placement === 'below' ? 8 : -8,
+              scale: 0.97,
+            }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: DURATIONS.fast, ease: EASINGS.editorial }}
+          >
+            {rect ? (
+              <span
+                className="tour-caret"
+                aria-hidden="true"
+                style={{ left: `${arrowLeft}px` }}
+              />
+            ) : null}
+
+            <div className="tour-head">
+              <span className="tour-step-pill">
+                Step {stepIndex + 1} of {STEPS.length}
+              </span>
+              <button
+                type="button"
+                className="tour-close-btn"
+                aria-label="Close walkthrough"
+                onClick={onComplete}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            <h3 className="tour-title">{step.title}</h3>
+            <p className="tour-body">{step.body}</p>
+
+            <div className="tour-foot">
+              <div className="tour-dots" aria-hidden="true">
+                {STEPS.map((s, idx) => (
+                  <i key={s.target} className={idx === stepIndex ? 'active' : undefined} />
+                ))}
+              </div>
+
+              <div className="tour-actions">
+                <button type="button" className="tour-skip" onClick={onComplete}>
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  className="tour-next"
+                  onClick={() => {
+                    if (isLast) {
+                      onComplete();
+                    } else {
+                      setStepIndex((idx) => idx + 1);
+                    }
+                  }}
+                >
+                  {isLast ? 'Got it' : 'Next'}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 
-  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
+  return typeof document !== 'undefined' ? createPortal(animatedLayer, document.body) : animatedLayer;
 }
