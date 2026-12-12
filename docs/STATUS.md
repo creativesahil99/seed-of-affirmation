@@ -1,7 +1,7 @@
 # Status
 
 ## Resume Point (Next Session)
-- **Last Saved:** 12 Dec 2026 — Fixed iPhone 13 Auto-Flow round 2–5 stall (reusing one unlocked `HTMLAudioElement` across Coach + Rounds 1–5 + Bloom with instant clip rewind & anti-stall watchdogs in `speechAdapter.ts`) and fixed Modal `<input>` focus-stealing on keystroke (`Modal.tsx` ref-stabilized `onClose` + clearer *"Personalize today’s wording"* copy in `RitualScreen.tsx`); verified **73/73** tests, `vite build`, and Android/iOS Capacitor sync, committed locally and ready to push to Netlify.
+- **Last Saved:** 12 Dec 2026 — All work saved & synced on `master` + GitHub (`creativesahil99/seed-of-affirmation`) + live Netlify (`https://seedofaffirmation.netlify.app`): V3 + Apple/Linear Motion Design System + all 5 real iPhone 13 Safari QA fixes (**73/73** tests, **2/2** Playwright E2E) + updated 11-page Behance Case Study PDF & Figma Auto-Layout HTML (`0px` overflow across all 11 pages).
 - **Live Site (Netlify):** `https://seedofaffirmation.netlify.app` — **Live on `master@bcec9ef`** (12 Dec 2026) via Continuous Deployment from private GitHub repo `creativesahil99/seed-of-affirmation` (`netlify.toml` auto-builds `app/` → `app/dist/` with `no-cache` PWA headers and security headers).
 - **V3 Progress:**
   - [x] **V3 Research, Interactive Preview & 8-Page Case Study PDF (Part I):** Saved in `docs/V3_UX_PLAN.md` and `docs/case-study/Seed-of-Affirmation-V3-Product-Design-Case-Study-Part1.pdf` (`docs/case-study/v3-interactive-preview.html`).
