@@ -1417,6 +1417,13 @@
   gap: 8px;
 }
 
+.sheet-section .btn {
+  white-space: nowrap;
+  font-size: 0.92rem;
+  padding: 12px 14px;
+  gap: 8px;
+}
+
 .sheet-label {
   font-weight: 650;
 }
@@ -2458,6 +2465,18 @@
   }
   .slot-grid {
     gap: 4px;
+  }
+  .modal-backdrop {
+    padding: 14px;
+  }
+  .modal {
+    padding: 20px 18px;
+    border-radius: 22px;
+  }
+  .sheet-section .btn {
+    font-size: 0.88rem;
+    padding: 11px 12px;
+    gap: 7px;
   }
   .toast {
     bottom: calc(82px + env(safe-area-inset-bottom));

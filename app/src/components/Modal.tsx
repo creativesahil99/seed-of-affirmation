@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icons';
 
 interface ModalProps {
@@ -57,7 +58,7 @@ export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
 
   if (!isOpen) return null;
 
-  return (
+  const content = (
     <div
       className="modal-backdrop"
       onClick={(event) => {
@@ -86,4 +87,6 @@ export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
       </section>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

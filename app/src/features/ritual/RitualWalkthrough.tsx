@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icons';
 
 export type WalkthroughTargetId = 'intention' | 'mute' | 'tune' | 'autoflow';
@@ -94,10 +95,12 @@ export function RitualWalkthrough({
     if (!isOpen) return;
     measure();
     const raf = window.requestAnimationFrame(measure);
+    const settleTimer = window.setTimeout(measure, 280);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     return () => {
       window.cancelAnimationFrame(raf);
+      window.clearTimeout(settleTimer);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
@@ -156,7 +159,7 @@ export function RitualWalkthrough({
 
   const spotlightPad = step.placement === 'above' ? 6 : 5;
 
-  return (
+  const content = (
     <div
       className="tour-layer"
       role="dialog"
@@ -185,6 +188,7 @@ export function RitualWalkthrough({
       ) : null}
 
       <div
+        key={step.target}
         className={`tour-card tour-${step.placement}`}
         style={cardStyle}
       >
@@ -242,4 +246,6 @@ export function RitualWalkthrough({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

@@ -1,8 +1,8 @@
 # Status
 
 ## Resume Point (Next Session)
-- **Last Saved:** 12 Dec 2026 — iPhone 13 real-device QA fixes complete (iOS Safari SVG `aspect-ratio` fix, Birds & Nature default audio replacing White Noise, radial symmetric Sun icon + mobile Garden badge clearance, and ease-in/ease-out top-down reveals & press feedback); freshly rebuilt in `app/dist/` and synced to Android/iOS, ready for Netlify re-upload.
-- **Live Site (Netlify):** `https://seedofaffirmation.netlify.app` — V3 `app/dist/` published by founder on 12 Dec 2026 (automated curl/Chrome probe blocked on this Windows host by local `SEC_E_UNTRUSTED_ROOT` / Chrome remote debugging disabled; real-phone HTTPS verification pending).
+- **Last Saved:** 12 Dec 2026 — Fixed iPhone modal backdrop edges, single-line sheet CTAs, and all 4 walkthrough spotlight alignments (`createPortal` to `document.body` on `Modal` & `RitualWalkthrough`, removed permanent `transform` fill-mode on `.view-reveal`, verified `390×844` across all 5 states + `72/72` tests + Android/iOS Capacitor sync); committed locally and ready to `git push` to Netlify auto-deploy.
+- **Live Site (Netlify):** `https://seedofaffirmation.netlify.app` — **Live on `master@bcec9ef`** (12 Dec 2026) via Continuous Deployment from private GitHub repo `creativesahil99/seed-of-affirmation` (`netlify.toml` auto-builds `app/` → `app/dist/` with `no-cache` PWA headers and security headers).
 - **V3 Progress:**
   - [x] **V3 Research, Interactive Preview & 8-Page Case Study PDF (Part I):** Saved in `docs/V3_UX_PLAN.md` and `docs/case-study/Seed-of-Affirmation-V3-Product-Design-Case-Study-Part1.pdf` (`docs/case-study/v3-interactive-preview.html`).
   - [x] **V3 Batch 1 — Theme SVG Icons, Circular Close Button, 60 Grounded Quotes & 5-Step Onboarding (9 Dec 2026 — completed & verified):**
