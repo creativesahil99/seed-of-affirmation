@@ -117,6 +117,112 @@
   animation: pulse 1.5s infinite;
 }
 
+/* Tactile ease-in / ease-out micro-interactions & top-down state reveals */
+.view-reveal,
+.ob-step-reveal {
+  animation: viewRevealDown 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-backdrop {
+  animation: backdropFadeIn 200ms ease-out both;
+}
+
+.modal {
+  animation: modalRevealDown 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-card {
+  animation: modalRevealDown 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast {
+  animation: toastRiseIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btn,
+.ritual-v3-pill,
+.ritual-v3-icon-btn,
+.ritual-v3-status-btn,
+.ritual-v3-pause-link,
+.ritual-v3-mode-btn,
+.ritual-v3-dot,
+.sheet-pill,
+.onboarding-option,
+.scene-tools button,
+.nav button,
+.mobile-nav button {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out,
+    filter 150ms ease-out;
+}
+
+.btn:active:not(:disabled),
+.ritual-v3-pill:active:not(:disabled),
+.ritual-v3-icon-btn:active:not(:disabled),
+.ritual-v3-status-btn:active:not(:disabled),
+.ritual-v3-pause-link:active:not(:disabled),
+.ritual-v3-mode-btn:active:not(:disabled),
+.ritual-v3-dot:active:not(:disabled),
+.sheet-pill:active:not(:disabled),
+.onboarding-option:active:not(:disabled),
+.scene-tools button:active:not(:disabled),
+.mobile-nav button:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.mobile-nav button .icon {
+  transition:
+    background-color 200ms ease-out,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes viewRevealDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalRevealDown {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastRiseIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* Motion disabled via user setting */
 .motion-off *,
 .motion-off *::before,

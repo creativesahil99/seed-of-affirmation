@@ -39,10 +39,10 @@ export const BGM_OPTIONS: ReadonlyArray<{
   label: string;
   description: string;
 }> = [
+  { id: 'birds-nature', label: 'Birds & Nature', description: 'Gentle birds chirping (default)' },
   { id: 'auto', label: 'Auto (by intention)', description: 'Matches your chosen intention' },
   { id: 'deep-affirm', label: 'Deep Affirm', description: 'Warm grounding resonance' },
   { id: 'meditation', label: 'Meditation', description: 'Soft calm meditation pad' },
-  { id: 'birds-nature', label: 'Birds & Nature', description: 'Gentle outdoor birdsong' },
   { id: 'white-noise', label: 'White Noise', description: 'Smooth focus backdrop' },
   { id: 'none', label: 'No BGM (Voice only)', description: 'Just voice & chimes' },
 ];
@@ -55,8 +55,8 @@ const BGM_URLS: Record<Exclude<BgmTrackId, 'auto' | 'none'>, string> = {
 };
 
 const INTENTION_DEFAULT_BGM: Record<IntentionKey, Exclude<BgmTrackId, 'auto' | 'none'>> = {
-  'Self-love': 'deep-affirm',
-  Confidence: 'white-noise',
+  'Self-love': 'birds-nature',
+  Confidence: 'birds-nature',
   Gratitude: 'birds-nature',
   'Inner peace': 'meditation',
   'Personal growth': 'birds-nature',

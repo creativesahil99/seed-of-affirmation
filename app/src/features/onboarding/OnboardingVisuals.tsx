@@ -10,6 +10,7 @@ export function SplashFlowerHero() {
     <svg
       className="ob-svg ob-splash-svg"
       viewBox="0 0 420 380"
+      preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="A blooming pink flower swaying gently in a terracotta pot under warm sunlight"
     >
@@ -91,6 +92,7 @@ export function SeedInviteVisual() {
     <svg
       className="ob-svg ob-seed-svg"
       viewBox="0 0 420 270"
+      preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="A golden packet of seeds hovering softly above a warm terracotta pot"
     >

@@ -90,6 +90,10 @@
   padding: 26px 38px 42px;
 }
 
+.view-reveal {
+  width: 100%;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -210,6 +214,13 @@
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
+  }
+  .main.main-ritual .view-reveal,
+  .main.main-welcome .view-reveal {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
   .main.main-welcome .topbar {
     margin-bottom: 12px;

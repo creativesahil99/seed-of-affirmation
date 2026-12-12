@@ -1,8 +1,8 @@
 # Status
 
 ## Resume Point (Next Session)
-- **Last Saved:** 12 Dec 2026 — V3 Batches 1–3 + Mobile Ritual UX Polish + 5-Step Animated Onboarding + Humanized Voice Selection & Welcome Splash Spacing Fix + 10-Page Behance-Style Complete V3 Product Design Case Study PDF & Figma Auto-Layout HTML complete and visually verified (`0px` overflow across all 10 pages).
-- **Live Site (Netlify):** `https://seedofaffirmation.netlify.app` (still on V2 baseline `0a7db4c` — do NOT deploy V3 until all batches are verified and explicitly approved).
+- **Last Saved:** 12 Dec 2026 — iPhone 13 real-device QA fixes complete (iOS Safari SVG `aspect-ratio` fix, Birds & Nature default audio replacing White Noise, radial symmetric Sun icon + mobile Garden badge clearance, and ease-in/ease-out top-down reveals & press feedback); freshly rebuilt in `app/dist/` and synced to Android/iOS, ready for Netlify re-upload.
+- **Live Site (Netlify):** `https://seedofaffirmation.netlify.app` — V3 `app/dist/` published by founder on 12 Dec 2026 (automated curl/Chrome probe blocked on this Windows host by local `SEC_E_UNTRUSTED_ROOT` / Chrome remote debugging disabled; real-phone HTTPS verification pending).
 - **V3 Progress:**
   - [x] **V3 Research, Interactive Preview & 8-Page Case Study PDF (Part I):** Saved in `docs/V3_UX_PLAN.md` and `docs/case-study/Seed-of-Affirmation-V3-Product-Design-Case-Study-Part1.pdf` (`docs/case-study/v3-interactive-preview.html`).
   - [x] **V3 Batch 1 — Theme SVG Icons, Circular Close Button, 60 Grounded Quotes & 5-Step Onboarding (9 Dec 2026 — completed & verified):**

@@ -102,7 +102,9 @@ export function AppShell({
           </span>
         </header>
 
-        {children}
+        <div key={view} className="view-reveal">
+          {children}
+        </div>
         {footer}
       </main>
 

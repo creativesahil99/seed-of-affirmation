@@ -41,7 +41,12 @@ export function PotIllustration({
   const bloomColor = FLOWER_COLORS[variant % FLOWER_COLORS.length];
 
   return (
-    <svg viewBox="0 0 420 365" role="img" aria-label={`Plant growth stage ${s} of five`}>
+    <svg
+      viewBox="0 0 420 365"
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label={`Plant growth stage ${s} of five`}
+    >
       <rect width="420" height="365" fill="#f1f5fe" />
       <path d="M0 249L82 167V249Z" fill="#d4e5fb" />
       <path d="M0 365V290A41 41 0 0 1 82 290V365Z" fill="#bbd8f6" />

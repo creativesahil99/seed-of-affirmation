@@ -1084,6 +1084,7 @@
   width: 100%;
   max-width: 410px;
   height: auto;
+  aspect-ratio: 420 / 365;
   display: block;
 }
 
@@ -2330,6 +2331,7 @@
   }
   .welcome-art {
     order: -1;
+    width: 100%;
     flex: 1 1 320px;
     min-height: 270px;
     max-height: 465px;
@@ -2338,12 +2340,16 @@
     align-items: center;
     justify-content: center;
     background: #eef4fd;
+    padding: 4px;
   }
   .welcome-art svg {
-    height: 100%;
-    max-height: 440px;
-    width: auto;
+    width: min(100%, 380px, calc(44dvh * 420 / 380));
+    height: auto;
+    aspect-ratio: 420 / 380;
     max-width: 100%;
+    max-height: 440px;
+    display: block;
+    flex: none;
   }
   .welcome .copy {
     flex: 0 0 auto;
@@ -2378,11 +2384,16 @@
     min-height: 190px;
     max-height: 270px;
     border-radius: 24px;
+    padding: 4px;
   }
   .onboarding-pot-wrap svg {
-    height: 100%;
+    width: min(100%, 360px, calc(28dvh * 420 / 270));
+    height: auto;
+    aspect-ratio: 420 / 270;
+    max-width: 100%;
     max-height: 252px;
-    width: auto;
+    display: block;
+    flex: none;
   }
   .ob-visual-banner {
     flex: 0 1 auto;
@@ -2466,10 +2477,23 @@
     padding: 6px 10px;
     top: 10px;
     left: 10px;
+    max-width: calc(100% - 146px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .scene-tools {
     top: 8px;
     right: 8px;
+    gap: 5px;
+  }
+  .scene-tools button {
+    width: 38px;
+    height: 38px;
+  }
+  .scene-tools button .icon {
+    width: 18px;
+    height: 18px;
   }
   .ritual-v3 {
     flex: 1;
@@ -2509,19 +2533,22 @@
     background: #f1f5fe;
     border-radius: 24px;
     width: 100%;
-    padding: 8px 12px;
+    padding: 8px 10px;
     flex: 1 1 220px;
-    min-height: 196px;
+    min-height: 204px;
     max-height: 350px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
   .ritual-v3-pot svg {
-    height: 100%;
-    max-height: 332px;
-    width: auto;
+    width: min(100%, 356px, calc(34dvh * 420 / 365));
+    height: auto;
+    aspect-ratio: 420 / 365;
     max-width: 100%;
+    max-height: 332px;
+    display: block;
+    flex: none;
     border-radius: 20px;
   }
   .ritual-v3-content {

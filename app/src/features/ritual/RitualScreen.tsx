@@ -71,7 +71,7 @@ export function RitualScreen() {
   const quote = getRitualQuote(draft.intention, n, draft.quote ?? draft.quotes);
   const potStage = getPotStageForReps(n);
   const isAutoMode = data.preferredMode === 'auto';
-  const bgmLabel = BGM_OPTIONS.find((b) => b.id === data.bgm)?.label ?? 'Auto';
+  const bgmLabel = BGM_OPTIONS.find((b) => b.id === data.bgm)?.label ?? 'Birds & Nature';
   const quoteOrigin = draft.quoteSource === 'custom' ? null : getAffirmationOrigin(quote);
 
   const handleModeSwitch = (nextMode: 'auto' | 'touch') => {
@@ -155,6 +155,7 @@ export function RitualScreen() {
       <button
         type="button"
         className="ritual-v3-status-btn"
+        title="Tap to change background soundscape, pause pace, or custom words"
         onClick={() => {
           stopAutoFlow();
           setActiveSheet('tune');
@@ -164,6 +165,7 @@ export function RitualScreen() {
         {draft.quoteSource === 'custom'
           ? 'Your custom affirmation'
           : `Calm AI voice · ${bgmLabel.replace(' (by intention)', '')}`}
+        <Icon name="chevron" />
       </button>
     );
   };

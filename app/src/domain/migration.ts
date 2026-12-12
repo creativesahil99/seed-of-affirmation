@@ -57,7 +57,7 @@ const ProfileSchema = z
 
 const BgmSchema = z
   .enum(['auto', 'white-noise', 'deep-affirm', 'meditation', 'birds-nature', 'none'])
-  .default('auto');
+  .default('birds-nature');
 
 const BaseStateFields = {
   started: z.boolean().default(false),
@@ -122,7 +122,7 @@ export function createFreshState(timezone: string = getLocalTimezone()): AppStat
     motion: true,
     sound: false,
     lighting: 'auto',
-    bgm: 'auto',
+    bgm: 'birds-nature',
     skipDndTip: false,
     displayName: '',
     tone: 'gentle',
@@ -191,7 +191,7 @@ export function parseAndMigrateState(
     motion: data.motion,
     sound: data.sound ?? false,
     lighting: data.lighting,
-    bgm: data.bgm ?? 'auto',
+    bgm: data.bgm ?? 'birds-nature',
     skipDndTip: data.skipDndTip ?? false,
     displayName: data.displayName ?? '',
     tone: data.tone ?? 'gentle',

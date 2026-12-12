@@ -155,7 +155,7 @@ export function WelcomeScreen() {
       </div>
 
       {step === 1 ? (
-        <div className="onboarding-stage">
+        <div className="onboarding-stage ob-step-reveal">
           <div className="onboarding-pot-wrap">
             <SeedInviteVisual />
           </div>
@@ -192,7 +192,7 @@ export function WelcomeScreen() {
       ) : null}
 
       {step === 2 ? (
-        <div className="onboarding-stage">
+        <div className="onboarding-stage ob-step-reveal">
           <FocusNurtureVisual intention={intention} />
           <div className="card onboarding-card">
             <div className="onboarding-head">
@@ -230,7 +230,7 @@ export function WelcomeScreen() {
       ) : null}
 
       {step === 3 ? (
-        <div className="onboarding-stage">
+        <div className="onboarding-stage ob-step-reveal">
           <div className="card onboarding-card">
             <div className="onboarding-head">
               <div className="eyebrow">Question 3 of 5</div>
@@ -319,7 +319,7 @@ export function WelcomeScreen() {
       ) : null}
 
       {step === 4 ? (
-        <div className="onboarding-stage">
+        <div className="onboarding-stage ob-step-reveal">
           <PracticeModeVisual mode={preferredMode} />
           <div className="card onboarding-card">
             <div className="onboarding-head">
@@ -376,7 +376,7 @@ export function WelcomeScreen() {
       ) : null}
 
       {step === 5 ? (
-        <div className="onboarding-stage">
+        <div className="onboarding-stage ob-step-reveal">
           <div className="card onboarding-card">
             <div className="onboarding-head">
               <div className="eyebrow">Question 5 of 5</div>
