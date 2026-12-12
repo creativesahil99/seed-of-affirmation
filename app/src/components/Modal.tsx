@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Icon } from './Icons';
 
 interface ModalProps {
   isOpen: boolean;
@@ -73,6 +74,14 @@ export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
         aria-label={ariaLabel}
         tabIndex={-1}
       >
+        <button
+          type="button"
+          className="modal-close"
+          aria-label="Close dialog"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
         {children}
       </section>
     </div>

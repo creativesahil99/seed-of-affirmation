@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Seed of Affirmation V3 — Complete Product Design Case Study</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    :root {
+      /* Core App Palette */
+      --ink: #20372e;
+      --muted: #53655b;
+      --line: #dfe7da;
+      --green: #256849;
+      --green-soft: #e6efe2;
+      --green-tint: #f1f6ee;
+      --blue: #2058e8;
+      --blue-soft: #eef4fd;
+      --sky-mid: #d4e5fb;
+      --cream: #f7f8f2;
+      --white: #ffffff;
+      --night: #1d2c49;
+      --night-deep: #152137;
+      --night-card: #243657;
+
+      /* Living Garden 6-Flower Palette (from FlowerSvg.tsx & garden.ts) */
+      --fl-rose: #ef5680;
+      --fl-rose-soft: #fdecf1;
+      --fl-marigold: #f3bf43;
+      --fl-marigold-soft: #fef7e3;
+      --fl-periwinkle: #778de3;
+      --fl-periwinkle-soft: #eef1fc;
+      --fl-tangerine: #ef914b;
+      --fl-tangerine-soft: #fdf1e6;
+      --fl-lavender: #ad83cf;
+      --fl-lavender-soft: #f5eefb;
+      --fl-daisy: #faf6e9;
+      --terra: #e8a855;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #dfe6db;
+      color: var(--ink);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      font-size: 12.2px;
+      line-height: 1.52;
+    }
+
+    .serif {
+      font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+      font-weight: 400;
+      font-style: italic;
+    }
+
+    .page {
+      width: 210mm;
+      height: 297mm;
+      background: var(--cream);
+      position: relative;
+      overflow: hidden;
+      padding: 13mm 14mm 12mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    .page.night-theme {
+      background: linear-gradient(168deg, #1b2a47 0%, #152137 58%, #1d322c 100%);
+      color: #f3f6ef;
+    }
+
+    /* Subtle Bauhaus decorative backdrop arcs */
+    .bg-decor {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page-inner {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    /* Editorial Running Header & Footer */
+    .run-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 12px;
+      font-size: 9.2px;
+      font-weight: 750;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .night-theme .run-head {
+      border-bottom-color: rgba(255, 255, 255, 0.14);
+      color: rgba(235, 243, 255, 0.72);
+    }
+
+    .run-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--green);
+    }
+
+    .night-theme .run-brand {
+      color: #ffda59;
+    }
+
+    .run-foot {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.2px;
+      color: var(--muted);
+    }
+
+    .night-theme .run-foot {
+      border-top-color: rgba(255, 255, 255, 0.14);
+      color: rgba(235, 243, 255, 0.65);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 5px;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--fl-rose);
+      display: inline-block;
+    }
+
+    .night-theme .eyebrow {
+      color: #ffda59;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 38px;
+      line-height: 1.04;
+      letter-spacing: -1.8px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 22.5px;
+      line-height: 1.14;
+      letter-spacing: -0.8px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .night-theme h2 {
+      color: #ffffff;
+    }
+
+    h3 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      line-height: 1.25;
+      letter-spacing: -0.2px;
+      font-weight: 760;
+      color: var(--ink);
+    }
+
+    .night-theme h3 {
+      color: #ffffff;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .night-theme p {
+      color: rgba(235, 243, 255, 0.78);
+    }
+
+    .lead {
+      font-size: 12.6px;
+      line-height: 1.5;
+      max-width: 66ch;
+    }
+
+    /* Cards & Bento Surfaces */
+    .card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .card-soft-sage {
+      background: var(--green-tint);
+      border: 1px solid #d7e5d2;
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .card-soft-sky {
+      background: var(--blue-soft);
+      border: 1px solid #d5e3fb;
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .card-soft-rose {
+      background: var(--fl-rose-soft);
+      border: 1px solid #f7d2de;
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .card-soft-marigold {
+      background: var(--fl-marigold-soft);
+      border: 1px solid #f5e2ad;
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .card-soft-lavender {
+      background: var(--fl-lavender-soft);
+      border: 1px solid #e4d4f2;
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    .card-night {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+
+    /* Floating Clay/Forest Phone Mockups (2x Retina screenshots!) */
+    .phone-frame {
+      background: #1a2d25;
+      border-radius: 24px;
+      padding: 6px;
+      box-shadow:
+        0 18px 36px rgba(32, 55, 46, 0.18),
+        0 4px 10px rgba(32, 55, 46, 0.1);
+      display: inline-flex;
+      flex-direction: column;
+      position: relative;
+      flex: none;
+    }
+
+    .phone-frame.sm {
+      border-radius: 19px;
+      padding: 4.5px;
+    }
+
+    .phone-frame.night-glow {
+      background: #0d1626;
+      box-shadow:
+        0 20px 44px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+
+    .phone-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 18px;
+      background: var(--cream);
+    }
+
+    .phone-frame.sm img {
+      border-radius: 15px;
+    }
+
+    .phone-cap {
+      margin-top: 7px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .phone-cap span {
+      display: block;
+      font-weight: 500;
+      color: var(--muted);
+      font-size: 9.4px;
+      margin-top: 1px;
+    }
+
+    .night-theme .phone-cap {
+      color: #ffffff;
+    }
+
+    .night-theme .phone-cap span {
+      color: rgba(235, 243, 255, 0.7);
+    }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 9.5px;
+      font-weight: 750;
+      letter-spacing: 0.3px;
+    }
+
+    .pill-green { background: var(--green-soft); color: var(--green); }
+    .pill-rose { background: var(--fl-rose-soft); color: #b52451; }
+    .pill-blue { background: var(--blue-soft); color: var(--blue); }
+    .pill-gold { background: var(--fl-marigold-soft); color: #8c6309; }
+    .pill-lavender { background: var(--fl-lavender-soft); color: #6c4294; }
+    .pill-tangerine { background: var(--fl-tangerine-soft); color: #a64f12; }
+
+    /* Grids & Helpers */
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+    .mt-8 { margin-top: 8px; }
+    .mt-10 { margin-top: 10px; }
+    .mt-12 { margin-top: 12px; }
+    .mt-14 { margin-top: 14px; }
+
+    .quote-pull {
+      border-left: 3px solid var(--fl-rose);
+      padding: 7px 12px;
+      background: var(--white);
+      border-radius: 0 12px 12px 0;
+      font-size: 12.2px;
+      color: var(--ink);
+    }
+
+    /* Cover Layout (Page 1) */
+    .cover-stage {
+      margin-top: 14px;
+      background: linear-gradient(135deg, #eef4fd 0%, #e6efe2 56%, #fef7e3 100%);
+      border: 1px solid #d7e3d8;
+      border-radius: 24px;
+      padding: 18px 20px 14px;
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .cover-phones {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .cover-meta {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+    }
+
+    .meta-cell {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 9px 11px;
+    }
+
+    .meta-cell small {
+      display: block;
+      font-size: 8.6px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .meta-cell strong {
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    /* Stage Backdrop for Phone Showcases */
+    .showcase-band {
+      border-radius: 20px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Flow steps */
+    .flow-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+
+    .flow-step {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 8px 9px;
+      position: relative;
+    }
+
+    .flow-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 99px;
+      font-size: 9.5px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    /* Color Swatch Card (Design System Page 9) */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .swatch {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      overflow: hidden;
+    }
+
+    .swatch-top {
+      height: 44px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 5px 7px;
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .swatch-body {
+      padding: 6px 8px;
+    }
+
+    .swatch-body strong {
+      display: block;
+      font-size: 10px;
+      color: var(--ink);
+    }
+
+    .swatch-body span {
+      font-size: 8.8px;
+      color: var(--muted);
+    }
+
+    /* Icon Grid */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 7px;
+    }
+
+    .icon-cell {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 8px 4px 6px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-cell svg {
+      width: 17px;
+      height: 17px;
+      stroke: var(--ink);
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+    }
+
+    .icon-cell span {
+      font-size: 8.2px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Comparison table */
+    table.cmp {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 10.6px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    table.cmp th {
+      background: var(--green-tint);
+      color: var(--ink);
+      text-align: left;
+      padding: 6px 8px;
+      font-size: 9.2px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+    }
+
+    table.cmp td {
+      padding: 5.5px 8px;
+      border-bottom: 1px solid #edf2ea;
+      vertical-align: top;
+      color: var(--muted);
+      font-size: 10.2px;
+      line-height: 1.42;
+    }
+
+    table.cmp tr:last-child td {
+      border-bottom: 0;
+    }
+
+    table.cmp tr.ours td {
+      background: #f4faf2;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .kpi-card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 11px 12px;
+      text-align: left;
+    }
+
+    .kpi-num {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--green);
+      margin-top: 3px;
+    }
+
+    .kpi-sub {
+      font-size: 9.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- =========================================================
+     PAGE 1 — COVER SPREAD (EDITORIAL BOTANICAL HERO)
+========================================================= -->
+<section class="page">
+  <!-- Subtle Bauhaus + Garden Flower Vector Backdrop -->
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M590 0 H794 V230 A204 204 0 0 1 590 0 Z" fill="#eef4fd" />
+    <path d="M0 910 A180 180 0 0 1 180 1123 H0 Z" fill="#e6efe2" opacity="0.7" />
+    <circle cx="725" cy="94" r="34" fill="#ffda59" opacity="0.88" />
+    <!-- Real Rose Flower (FlowerSvg.tsx) -->
+    <g transform="translate(714 238) scale(0.75)">
+      <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+      <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ef5680"/>
+      <circle cy="-49" r="10" fill="#ffd65b"/>
+    </g>
+    <!-- Real Lavender Flower -->
+    <g transform="translate(658 244) scale(0.56)">
+      <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ad83cf"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ad83cf"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ad83cf"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ad83cf"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ad83cf"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ad83cf"/>
+      <circle cy="-49" r="10" fill="#ffd65b"/>
+    </g>
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">
+        <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 28V14M16 18C9 18 6 14 6 8C12 8 16 11 16 18ZM16 15C16 8 20 5 26 5C26 11 22 15 16 15Z" fill="#256849"/>
+          <circle cx="8" cy="6" r="3" fill="#ffda59"/>
+        </svg>
+        SEED OF AFFIRMATION · COMPLETE V3 CASE STUDY
+      </span>
+      <span>PRODUCT DESIGN · UX · FULL-STACK BUILD</span>
+    </div>
+
+    <div style="margin-top: 8px; max-width: 515px;">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> PORTFOLIO EDITION · 2026</div>
+      <h1>Designing a calm daily ritual you can finish <span class="serif" style="color: var(--green); font-weight: 500;">with your eyes closed.</span></h1>
+      <p class="lead" style="margin-top: 10px; font-size: 13px;">
+        How I evolved <strong>Seed of Affirmation</strong> from a scrolling V2 utility into a zero-scroll, hands-free mindfulness sanctuary — guided by competitor research, grounded psychology, real-device layout iterations, and a living 30-plant garden.
+      </p>
+    </div>
+
+    <!-- Hero Showcase Stage with Real 2x Retina V3 Mockups -->
+    <div class="cover-stage">
+      <!-- Subtle Bauhaus geometric sky wedges inside hero (clean geometry, zero stretched circles) -->
+      <svg style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; opacity:0.55;" viewBox="0 0 700 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 320 L140 180 V320 Z" fill="#d4e5fb" />
+        <path d="M560 460 V280 A140 140 0 0 1 700 140 V460 Z" fill="#d8ead3" />
+      </svg>
+
+      <div style="position: relative; z-index: 2; padding-right: 6px;">
+        <span class="pill pill-green">SHIPPED V3 EXPERIENCE</span>
+        <h2 style="font-size: 21px; margin-top: 10px;">One grounded line.<br/>Five calm moments.<br/>One living bloom a day.</h2>
+        <p style="margin-top: 8px; font-size: 11.8px; color: var(--ink); opacity: 0.85;">
+          Most affirmation apps trap newcomers inside 18-step onboarding quizzes, aggressive streak guilt, and noisy Lock Screen countdowns.
+        </p>
+        <p style="margin-top: 7px; font-size: 11.8px;">
+          V3 strips the daily screen down to breathing room: a floating growing pot, a calm Kokoro AI voice that ducks ambient music, soft crystal chimes counting 1→5 hands-free, and an unclipped botanical celebration when your flower joins the garden.
+        </p>
+
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">
+          <span class="pill pill-blue">Hands-Free Auto-Flow</span>
+          <span class="pill pill-rose">60 Grounded Quotes</span>
+          <span class="pill pill-gold">Quartz Crystal Chimes</span>
+          <span class="pill pill-lavender">4-Step Spotlight Guide</span>
+          <span class="pill pill-tangerine">30-Plant Living Garden</span>
+        </div>
+
+        <!-- Miniature real garden flower row -->
+        <div style="display:flex; align-items:flex-end; gap:12px; margin-top: 16px;">
+          <svg width="26" height="36" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ef5680"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+          <svg width="26" height="36" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(0 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(36 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(72 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(108 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(144 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(180 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(216 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(252 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(288 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(324 0 -49)" fill="#f7c641"/>
+            <circle cy="-49" r="10" fill="#795835"/>
+          </svg>
+          <svg width="26" height="36" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+            <path d="M-17 -69Q-7 -67 0 -57Q8 -67 17 -69V-51Q17 -35 0 -35Q-17 -35 -17 -51Z" fill="#ee8b6e"/>
+          </svg>
+          <svg width="26" height="36" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#778de3"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+          <svg width="26" height="36" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ad83cf"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="cover-phones">
+        <div class="phone-frame" style="width: 164px; transform: translateY(-10px);">
+          <img src="./shots/05-ritual-final.png" alt="Seed of Affirmation V3 Ritual Screen" />
+        </div>
+        <div class="phone-frame" style="width: 152px; transform: translateY(18px);">
+          <img src="./shots/08-garden-day.png" alt="Seed of Affirmation V3 30-Plant Living Garden" />
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-meta">
+      <div class="meta-cell">
+        <small>Role</small>
+        <strong>Founder, Product Designer &amp; Builder</strong>
+      </div>
+      <div class="meta-cell">
+        <small>Platforms</small>
+        <strong>PWA Web · Android · iOS (Capacitor 8)</strong>
+      </div>
+      <div class="meta-cell">
+        <small>Scope</small>
+        <strong>Research → UX System → Shipped V3 Code</strong>
+      </div>
+      <div class="meta-cell">
+        <small>Verification</small>
+        <strong>72 Unit Tests · 2 E2E Suites · WCAG 2.2 AA</strong>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Seed of Affirmation · Product Design Case Study</span>
+      <span>01 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 2 — THE EMPATHY GAP & COMPETITIVE LANDSCAPE
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M640 940 A160 160 0 0 1 794 780 V1123 H640 Z" fill="#fdecf1" opacity="0.7" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">01 · DISCOVERY &amp; COMPETITIVE RESEARCH</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--fl-tangerine);"></span> THE PROBLEM WE SET OUT TO SOLVE</div>
+    <h2>Why most affirmation apps feel <span class="serif" style="color: var(--fl-rose);">surprisingly stressful.</span></h2>
+    <p class="lead">
+      Our V2 app already worked reliably — live on Netlify with Kokoro AI voice clips, background music, and a 30-plant garden. Yet when I stepped back and used it like a first-time visitor on mobile, two uncomfortable truths stood out: <strong>too many controls lived on one scrolling page</strong>, and starting a ritual felt like configuring a dashboard instead of taking a breath.
+    </p>
+
+    <div class="quote-pull mt-10">
+      <strong>My design question:</strong> <em>“How might we combine the serene minimalism of editorial quote apps with the playful emotional reward of a living garden — without trapping users in 18 onboarding questions, guilt-ridden streaks, or screen-tapping fatigue?”</em>
+    </div>
+
+    <div class="mt-12">
+      <div class="eyebrow" style="margin-bottom: 6px;">HANDS-ON AUDIT OF 3 CATEGORY BENCHMARKS</div>
+      <table class="cmp">
+        <thead>
+          <tr>
+            <th style="width: 19%;">App Studied</th>
+            <th style="width: 28%;">What Worked Well</th>
+            <th style="width: 29%;">Where Friction &amp; Anxiety Crept In</th>
+            <th style="width: 24%;">Decision for Seed V3</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>I am</strong><br/><span style="font-size:9px; color:var(--muted);">Daily Affirmations</span></td>
+            <td>Ultra-minimal quote typography, calm linen colorways, clean line-item preference pickers.</td>
+            <td>Exhausting 15+ question onboarding funnel before seeing value; aggressive <em>“Ends in 3:21:08 — 41% off”</em> Lock Screen Live Activities.</td>
+            <td>Keep the editorial calm; compress setup to <strong>5 breezy illustrated steps</strong>; ban countdown guilt forever.</td>
+          </tr>
+          <tr>
+            <td><strong>Daylio</strong><br/><span style="font-size:9px; color:var(--muted);">Mood &amp; Habit Journal</span></td>
+            <td>Playful, approachable warmth similar to our garden; fast entry; rewarding visual history tracker.</td>
+            <td>High feature density and multi-tab clutter make daily check-ins feel administrative over time.</td>
+            <td>Keep Living Garden emotionally pure; isolate Calendar &amp; 30-Slot Collection on a separate <em>My Growth</em> tab.</td>
+          </tr>
+          <tr>
+            <td><strong>Motivation</strong><br/><span style="font-size:9px; color:var(--muted);">Daily Quotes</span></td>
+            <td>Focused single-screen quote canvas; thoughtful subtle cues reminding users about Headphones &amp; DND.</td>
+            <td>Passive scrolling feed creates a “scroll &amp; forget” habit with no mindful repetition or tangible sense of growth.</td>
+            <td>Adopt whisper-quiet Headphones/DND hints; pair with <strong>5-rep hands-free Auto-Flow</strong> &amp; living blooms.</td>
+          </tr>
+          <tr class="ours">
+            <td><strong>Seed of Affirmation V3</strong></td>
+            <td>30-second illustrated welcome, zero-scroll single-screen ritual, Kokoro AI voice + quartz crystal chimes.</td>
+            <td>Zero streak shaming, zero paywall traps on onboarding, zero raw audio storage — honest local-first privacy.</td>
+            <td><strong>Calm Depth × Effortless Start</strong> — every completed day plants a permanent flower.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Visual Positioning Map + 3 Human Design Principles -->
+    <div class="g2 mt-10" style="align-items: stretch;">
+      <div class="card" style="display:flex; flex-direction:column; padding: 10px 12px;">
+        <span class="pill pill-blue" style="align-self:flex-start;">MARKET POSITIONING MAP</span>
+        <h3 style="margin-top: 6px; font-size: 12.2px;">Owning the “Calm Depth × Zero Friction” Quadrant</h3>
+        <svg viewBox="0 0 330 226" style="width:100%; max-height: 204px; height:auto; margin-top: 4px;" aria-label="Competitive positioning map">
+          <rect x="8" y="8" width="314" height="210" rx="14" fill="#f7f8f2" stroke="#dfe7da" />
+          <!-- Highlighted target quadrant -->
+          <rect x="165" y="16" width="149" height="96" rx="10" fill="#e6efe2" opacity="0.85" />
+          <text x="240" y="31" text-anchor="middle" font-size="8.2" font-weight="800" fill="#256849" letter-spacing="0.8">TARGET WHITE SPACE</text>
+          <!-- Axes -->
+          <line x1="165" y1="18" x2="165" y2="208" stroke="#b9c8bc" stroke-width="1.2" stroke-dasharray="3 3" />
+          <line x1="18" y1="113" x2="312" y2="113" stroke="#b9c8bc" stroke-width="1.2" stroke-dasharray="3 3" />
+          <!-- Axis labels -->
+          <text x="165" y="15" text-anchor="middle" font-size="8.2" font-weight="750" fill="#20372e">DEEP MINDFUL RITUAL</text>
+          <text x="165" y="214" text-anchor="middle" font-size="8.2" font-weight="750" fill="#53655b">PASSIVE SCROLLING</text>
+          <text x="22" y="109" text-anchor="start" font-size="7.8" font-weight="750" fill="#53655b">HEAVY SETUP</text>
+          <text x="308" y="109" text-anchor="end" font-size="7.8" font-weight="750" fill="#256849">EFFORTLESS START</text>
+
+          <!-- Competitors -->
+          <circle cx="88" cy="152" r="14" fill="#fdecf1" stroke="#ef5680" stroke-width="1.5" />
+          <text x="88" y="155" text-anchor="middle" font-size="9" font-weight="750" fill="#a8264f">I am</text>
+          <text x="88" y="177" text-anchor="middle" font-size="7.8" fill="#53655b">Long quiz + promo urgency</text>
+
+          <circle cx="96" cy="68" r="15" fill="#fef7e3" stroke="#f3bf43" stroke-width="1.5" />
+          <text x="96" y="71" text-anchor="middle" font-size="9" font-weight="750" fill="#825b0a">Daylio</text>
+          <text x="96" y="93" text-anchor="middle" font-size="7.8" fill="#53655b">Rich tracking, feature-heavy</text>
+
+          <circle cx="242" cy="162" r="15" fill="#eef1fc" stroke="#778de3" stroke-width="1.5" />
+          <text x="242" y="165" text-anchor="middle" font-size="8.5" font-weight="750" fill="#3a4ea3">Motiv.</text>
+          <text x="242" y="186" text-anchor="middle" font-size="7.8" fill="#53655b">Clean, but scroll &amp; forget</text>
+
+          <!-- Seed V2 -> V3 arrow -->
+          <circle cx="150" cy="72" r="10" fill="#ffffff" stroke="#53655b" stroke-width="1.2" stroke-dasharray="2 2" />
+          <text x="150" y="75" text-anchor="middle" font-size="8" font-weight="700" fill="#53655b">V2</text>
+          <path d="M162 71 Q194 61 217 61" fill="none" stroke="#256849" stroke-width="2" stroke-dasharray="3 2" />
+          <polygon points="217,57 225,61 217,65" fill="#256849" />
+
+          <!-- Seed V3 -->
+          <circle cx="252" cy="64" r="24" fill="#256849" />
+          <text x="252" y="61" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">Seed V3</text>
+          <text x="252" y="72" text-anchor="middle" font-size="7" fill="#ffda59">Living Ritual</text>
+        </svg>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:7px;">
+        <div class="card-soft-sage" style="padding: 9px 12px;">
+          <span class="pill pill-green">PRINCIPLE 01 · ZERO GUILT</span>
+          <h3 style="margin-top: 4px; font-size: 12px;">Never punish a missed day</h3>
+          <p style="font-size: 10.4px;">Earned plants are permanent. Missing a day simply leaves a soft dashed dot in the calendar — never a broken streak warning or dying flower.</p>
+        </div>
+        <div class="card-soft-sky" style="padding: 9px 12px;">
+          <span class="pill pill-blue">PRINCIPLE 02 · EYES-CLOSED PEACE</span>
+          <h3 style="margin-top: 4px; font-size: 12px;">Let sound do the counting</h3>
+          <p style="font-size: 10.4px;">Repeatedly tapping a screen breaks meditative flow. Auto-Flow speaks calmly, pauses for silent repetition, and rings a soft quartz chime automatically.</p>
+        </div>
+        <div class="card-soft-marigold" style="padding: 9px 12px;">
+          <span class="pill pill-gold">PRINCIPLE 03 · EARNED DELIGHT</span>
+          <h3 style="margin-top: 4px; font-size: 12px;">Separate ritual from archive</h3>
+          <p style="font-size: 10.4px;">Keep the Ritual pure, the Living Garden alive and tactile, and the 30-slot Tracker cleanly separated so no single screen feels crowded.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Discovery &amp; Competitive Research</span>
+      <span>02 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 3 — FIRST-TIME USER EXPERIENCE & SPOTLIGHT WALKTHROUGH
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 0 H210 A210 210 0 0 1 0 210 Z" fill="#e6efe2" opacity="0.65" />
+    <circle cx="745" cy="985" r="95" fill="#fef7e3" opacity="0.8" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">02 · DESIGNING FOR FIRST-TIME VISITORS</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--fl-periwinkle);"></span> WARM WELCOME + GUIDED DISCOVERY</div>
+    <h2>30 seconds to personalize. <span class="serif" style="color: var(--green);">Zero confusion on screen one.</span></h2>
+    <p class="lead">
+      First impressions start before the first tap. On cold launch, a <strong>2.4-second Motion Flower Preloader</strong> blooms gently alongside a smooth botanical loading bar while local storage hydrates — seamlessly dissolving into a 5-step welcome and a 4-step spotlight walkthrough.
+    </p>
+
+    <!-- 4 Real 2x Retina Phone Mockups: Preloader -> Splash -> Tone -> Spotlight Tour -->
+    <div class="showcase-band mt-10" style="background: linear-gradient(135deg, #eef4fd 0%, #f1f6ee 52%, #f5eefb 100%); border: 1px solid #d9e5dc; padding: 13px 12px; gap: 10px;">
+      <div style="width: 140px; text-align:center;">
+        <div class="phone-frame sm" style="width: 140px;">
+          <img src="./shots/00-preloader.png" alt="Motion Flower Preloader Splash Screen" />
+        </div>
+        <div class="phone-cap">2.4s Motion Preloader <span>Flower bloom + progress bar</span></div>
+      </div>
+
+      <div style="width: 140px; text-align:center;">
+        <div class="phone-frame sm" style="width: 140px;">
+          <img src="./shots/01-splash.png" alt="V3 Welcome Splash Screen" />
+        </div>
+        <div class="phone-cap">Illustrated Splash <span>Free 30-plant promise</span></div>
+      </div>
+
+      <div style="width: 140px; text-align:center;">
+        <div class="phone-frame sm" style="width: 140px;">
+          <img src="./shots/02-onboarding-tone.png" alt="Step 3 of 5 Tone Picker with live quote" />
+        </div>
+        <div class="phone-cap">Step 3 · Tone Preview <span>Live grounded quote</span></div>
+      </div>
+
+      <div style="width: 140px; text-align:center;">
+        <div class="phone-frame sm" style="width: 140px;">
+          <img src="./shots/04-walkthrough.png" alt="First-Time 4-Step Spotlight Walkthrough" />
+        </div>
+        <div class="phone-cap">Spotlight Tour <span>Crisp 4-step screen guide</span></div>
+      </div>
+    </div>
+
+    <!-- Preloader + 5-Step Onboarding vs 4-Step Walkthrough Breakdown -->
+    <div class="g2 mt-10" style="flex: 1; align-items: stretch;">
+      <div class="card">
+        <span class="pill pill-green">PART A · MOTION LAUNCH &amp; 5-STEP ONBOARDING</span>
+        <h3 style="margin-top: 6px;">Branded breath → 5 breezy personal choices</h3>
+        <div style="display:grid; gap:6px; margin-top: 7px; font-size: 10.6px;">
+          <div style="display:flex; gap:8px; align-items:baseline;">
+            <strong style="color:var(--fl-rose); width:22px;">00</strong>
+            <span><strong>Motion Flower Preloader (2.4s):</strong> Pure SVG bloom &amp; botanical progress bar hold cleanly until hydration completes; auto-skips on reduced motion.</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:baseline;">
+            <strong style="color:var(--green); width:22px;">01</strong>
+            <span><strong>First Name (optional):</strong> Personalizes greetings, Bloom Card &amp; calm reminders.</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:baseline;">
+            <strong style="color:var(--fl-tangerine); width:22px;">02</strong>
+            <span><strong>Focus Intention:</strong> 5 Kokoro-voiced themes (Self-love, Confidence, Gratitude, Inner peace, Growth).</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:baseline;">
+            <strong style="color:var(--blue); width:22px;">03</strong>
+            <span><strong>Affirmation Tone:</strong> Gentle, Warm, Direct, or Bold — with an instant live quote preview.</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:baseline;">
+            <strong style="color:var(--fl-lavender); width:34px; flex:none; white-space:nowrap;">04–05</strong>
+            <span><strong>Practice Mode &amp; Calm Nudge:</strong> Pick Auto · Listen or Touch Count, then preview the guilt-free Lock Screen card.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-soft-sky">
+        <span class="pill pill-blue">PART B · 4-STEP SPOTLIGHT WALKTHROUGH</span>
+        <h3 style="margin-top: 6px;">Explaining minimal controls in 10 seconds</h3>
+        <p style="font-size: 10.8px; margin-top: 3px;">
+          Shown automatically <strong>once</strong> on a fresh visitor’s first Ritual visit (and replayable anytime via <em>Replay quick screen guide</em>). Uses a crisp unblurred spotlight cutout so the exact button shines at full clarity while the rest of the screen dims gently:
+        </p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top: 8px; font-size: 10.4px;">
+          <div style="background:var(--white); border-radius:10px; padding:7px 8px; border:1px solid #d5e3fb;">
+            <strong style="color:var(--green);">1 · Focus &amp; Tone Pill</strong>
+            <div style="color:var(--muted); margin-top:2px;">Switch intention or tone anytime without losing your spot.</div>
+          </div>
+          <div style="background:var(--white); border-radius:10px; padding:7px 8px; border:1px solid #d5e3fb;">
+            <strong style="color:var(--fl-rose);">2 · One-Tap Mute</strong>
+            <div style="color:var(--muted); margin-top:2px;">Silence AI voice, music &amp; chimes instantly in public spaces.</div>
+          </div>
+          <div style="background:var(--white); border-radius:10px; padding:7px 8px; border:1px solid #d5e3fb;">
+            <strong style="color:var(--blue);">3 · Sound &amp; Pace</strong>
+            <div style="color:var(--muted); margin-top:2px;">Pick BGM, 3s–6s repeat pause, coach intro, or $2 custom lines.</div>
+          </div>
+          <div style="background:var(--white); border-radius:10px; padding:7px 8px; border:1px solid #d5e3fb;">
+            <strong style="color:var(--fl-tangerine);">4 · Auto vs Touch</strong>
+            <div style="color:var(--muted); margin-top:2px;">Listen hands-free with crystal chimes or tap at your own pace.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>First-Time Onboarding &amp; Spotlight Walkthrough</span>
+      <span>03 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 4 — ZERO-SCROLL RITUAL & HANDS-FREE AUTO-FLOW
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M620 0 H794 V170 A170 170 0 0 1 620 0 Z" fill="#fef7e3" opacity="0.85" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">03 · CORE INTERACTION · ZERO-SCROLL RITUAL</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--blue);"></span> THE SIGNATURE EXPERIENCE</div>
+    <h2>One calm screen. <span class="serif" style="color: var(--blue);">Hands-free listening</span> with automatic chimes.</h2>
+    <p class="lead">
+      In V2, users scrolled past mode cards, audio selectors, and secondary tips before they could practice. In V3, returning users land directly on a single serene viewport: all controls fold cleanly into two bottom sheets, while a dedicated <strong>One-Tap Mute switch</strong> stays visible in the top bar for instant silent meditation.
+    </p>
+
+    <!-- Two large side-by-side real mockups + side annotations -->
+    <div class="g2 mt-10" style="grid-template-columns: 1.18fr 0.82fr; gap: 13px; align-items: center;">
+      <div class="showcase-band" style="background: linear-gradient(145deg, #eef4fd 0%, #e6efe2 100%); border:1px solid #d5e3db; padding: 14px 12px; gap: 12px; justify-content: center;">
+        <div style="width: 162px; text-align:center;">
+          <div class="phone-frame sm" style="width: 162px;">
+            <img src="./shots/05-ritual-final.png" alt="V3 Zero-Scroll Minimal Ritual Screen" />
+          </div>
+          <div class="phone-cap">Zero-Scroll Ritual (412×924) <span>Balanced pot, quote &amp; one-tap mute</span></div>
+        </div>
+        <div style="width: 162px; text-align:center;">
+          <div class="phone-frame sm" style="width: 162px;">
+            <img src="./shots/06-ritual-tune-sheet.png" alt="Sound, Music, Pause Pace & Custom Words Sheet" />
+          </div>
+          <div class="phone-cap">Sound &amp; Pace Sheet <span>BGM, 3s–6s pause, $2 custom &amp; guide</span></div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:9px;">
+        <div class="card">
+          <span class="pill pill-blue">AUDIO ARCHITECTURE</span>
+          <h3 style="margin-top: 5px;">Smart BGM Ducking + Real Kokoro AI Voice</h3>
+          <p style="font-size: 10.6px;">
+            All 25 core lines ship as offline Apache-2.0 Kokoro-82M human voice MP3s (zero API latency, $0 cloud cost). Ambient music automatically ducks gently underneath every spoken phrase and rises back during the silent repeat pause.
+          </p>
+        </div>
+
+        <div class="card-soft-rose">
+          <span class="pill pill-rose">MID-MEDITATION MUTE</span>
+          <h3 style="margin-top: 5px;">Silent Auto-Flow — never stalls when muted</h3>
+          <p style="font-size: 10.6px;">
+            Users meditating in a quiet office or train can tap the top-bar speaker icon once. Voice, BGM, and chimes silence immediately while the breathing progress dots (1→5) keep advancing smoothly in silent reading rhythm.
+          </p>
+        </div>
+
+        <div class="card-soft-marigold">
+          <span class="pill pill-gold">WHISPER-QUIET CUES</span>
+          <h3 style="margin-top: 5px;">Headphones &amp; DND without clutter</h3>
+          <p style="font-size: 10.6px;">
+            A single 1-line cue (<em>Headphones · DND · Soft crystal chime</em>) rests below the button and gently fades out the moment Auto-Flow begins — zero visual distraction while eyes stay closed.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-Stage Auto-Flow Loop Diagram -->
+    <div class="mt-12">
+      <div class="eyebrow" style="margin-bottom: 6px;">THE 5-STEP HANDS-FREE AUTO-FLOW LOOP (REPEATS 5× → AUTO-BLOOM)</div>
+      <div class="flow-row">
+        <div class="flow-step">
+          <span class="flow-num" style="background: var(--green-soft); color: var(--green);">1</span>
+          <h3 style="font-size: 11px;">One-Time Prep</h3>
+          <p style="font-size: 9.8px;">Compact Headphones &amp; DND card on session 1; auto-skipped thereafter.</p>
+        </div>
+        <div class="flow-step">
+          <span class="flow-num" style="background: var(--blue-soft); color: var(--blue);">2</span>
+          <h3 style="font-size: 11px;">Calm AI Voice</h3>
+          <p style="font-size: 9.8px;">Kokoro voice reads today’s affirmation while BGM softly ducks.</p>
+        </div>
+        <div class="flow-step">
+          <span class="flow-num" style="background: var(--fl-lavender-soft); color: #6c4294;">3</span>
+          <h3 style="font-size: 11px;">Mental Pause</h3>
+          <p style="font-size: 9.8px;">Customizable 3s, 4s, or 6s breathing beat to repeat silently.</p>
+        </div>
+        <div class="flow-step">
+          <span class="flow-num" style="background: var(--fl-marigold-soft); color: #8c6309;">4</span>
+          <h3 style="font-size: 11px;">Crystal Chime</h3>
+          <p style="font-size: 9.8px;">Ascending quartz chime (C5→A5) + haptic auto-counts rep 1→5.</p>
+        </div>
+        <div class="flow-step">
+          <span class="flow-num" style="background: var(--fl-rose-soft); color: #b52451;">5</span>
+          <h3 style="font-size: 11px;">Auto-Bloom</h3>
+          <p style="font-size: 9.8px;">After rep 5, flower blooms &amp; gentle coach voice invites eyes open.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Zero-Scroll Ritual &amp; Hands-Free Auto-Flow</span>
+      <span>04 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 5 — REAL ITERATIONS: LAYOUT, CONTENT PLACEMENT & CRAFT
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 950 A160 160 0 0 1 160 1123 H0 Z" fill="#fdf1e6" opacity="0.8" />
+    <circle cx="740" cy="110" r="56" fill="#eef1fc" opacity="0.8" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">04 · REAL DESIGN ITERATIONS &amp; LAYOUT FIXES</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--fl-tangerine);"></span> BEHIND THE SCENES · HONEST PRODUCT CRITIQUE</div>
+    <h2>Four real flaws we caught in testing — <span class="serif" style="color: var(--green);">and how we solved them.</span></h2>
+    <p class="lead">
+      Great product design rarely happens on the first draft. Testing V3 directly in responsive device inspection (412×924 Pixel 7, 390×844 iPhone, 320×568 SE) surfaced subtle visual and ergonomic issues that wireframes hid. Documenting these pivots shows how human critique sharpened the final product.
+    </p>
+
+    <!-- Iteration 1: Hero Visual — Tall Mobile Vertical Rhythm Fix -->
+    <div class="card mt-10" style="padding: 13px 15px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+        <div>
+          <span class="pill pill-tangerine">ITERATION 01 · CONTENT PLACEMENT &amp; RESPONSIVE PROPORTIONS</span>
+          <h3 style="font-size: 14.5px; margin-top: 4px;">Eliminating the 140px “Dead Middle Void” on Tall Phones (412 × 924)</h3>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 12px; align-items: center;">
+        <!-- Before wireframe diagram -->
+        <div style="background:#fbf5f4; border:1px solid #f0d6d2; border-radius:14px; padding:10px; text-align:center;">
+          <div style="font-size:9.5px; font-weight:800; color:#b33a2b; letter-spacing:0.6px; margin-bottom:6px;">BEFORE · EARLY V3 MOBILE</div>
+          <svg viewBox="0 0 160 250" style="width:128px; height:auto;" aria-label="Before layout diagram showing dead gap">
+            <rect x="4" y="4" width="152" height="242" rx="18" fill="#f7f8f2" stroke="#d9cfc9" stroke-width="2" />
+            <rect x="14" y="14" width="132" height="14" rx="7" fill="#e6efe2" />
+            <!-- Small cramped pot at top -->
+            <rect x="34" y="34" width="92" height="62" rx="10" fill="#eef4fd" stroke="#cbd9f3" />
+            <rect x="64" y="64" width="32" height="22" rx="3" fill="#e8a855" />
+            <!-- Huge awkward red void -->
+            <rect x="18" y="102" width="124" height="58" rx="8" fill="#fdecf1" stroke="#ef5680" stroke-dasharray="4 3" />
+            <text x="80" y="128" text-anchor="middle" font-size="8.5" font-weight="800" fill="#b52451">~140px DEAD VOID</text>
+            <text x="80" y="141" text-anchor="middle" font-size="7" fill="#b52451">margin-top: auto trap</text>
+            <!-- Crushed quote + dock at bottom -->
+            <rect x="26" y="166" width="108" height="10" rx="5" fill="#dfe7da" />
+            <rect x="20" y="180" width="120" height="12" rx="4" fill="#20372e" opacity="0.25" />
+            <rect x="18" y="198" width="124" height="14" rx="7" fill="#e6efe2" />
+            <rect x="18" y="216" width="124" height="18" rx="8" fill="#2058e8" opacity="0.7" />
+          </svg>
+        </div>
+
+        <!-- After real screenshot -->
+        <div style="background:#f2f8f0; border:1px solid #cde2c8; border-radius:14px; padding:10px; text-align:center;">
+          <div style="font-size:9.5px; font-weight:800; color:var(--green); letter-spacing:0.6px; margin-bottom:6px;">AFTER · SHIPPED 412×924</div>
+          <div class="phone-frame sm" style="width: 118px; margin: 0 auto;">
+            <img src="./shots/05-ritual-final.png" alt="Shipped balanced 412x924 layout" />
+          </div>
+        </div>
+
+        <!-- Exact engineering/UX root cause & fix -->
+        <div style="font-size: 10.8px; display:grid; gap:7px;">
+          <div>
+            <strong style="color:var(--ink);">What we spotted:</strong>
+            <p style="margin-top:2px;">In dev builds, a bottom debug panel hid extra height. In real production inspect (412×924), the pot capped at 196px and auto top-margin dumped all remaining vertical space into one hole above the 1–5 dots.</p>
+          </div>
+          <div>
+            <strong style="color:var(--green);">How we fixed it cleanly:</strong>
+            <p style="margin-top:2px;">Promoted the 3 sections (Pot, Quote Block, Action Dock) into direct flex children via CSS <em>display: contents</em> on mobile, scaled the pot fluidly (196px → 350px), elevated the Voice pill &amp; Quote upward, and balanced vertical rhythm evenly.</p>
+          </div>
+          <div style="background:var(--green-tint); border-radius:9px; padding:6px 8px; font-size:10px; color:var(--green); font-weight:700;">
+            Verified across 320×568, 390×844, 412×924 &amp; 1440×900 — zero scroll, zero dead voids.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Iterations 2, 3, 4 -->
+    <div class="g3 mt-10" style="align-items: stretch;">
+      <div class="card-soft-rose" style="display:flex; flex-direction:column;">
+        <span class="pill pill-rose" style="align-self:flex-start;">ITERATION 02 · MOTION</span>
+        <h3 style="margin-top: 6px;">Unclipped Full-Screen Confetti</h3>
+        <p style="font-size: 10.6px; margin-top: 3px;">
+          Our first prototype trapped celebratory confetti inside a clipped modal card so petals visibly chopped off at the border. Sketching the burst on paper made the fix obvious: a fixed full-viewport canvas erupting botanical petals radially outward from behind the flower card across the entire screen.
+        </p>
+        <div style="margin-top:auto; padding-top:8px; font-size:9.8px; font-weight:700; color:#b52451;">
+          Respects reduced-motion &amp; Motion toggle
+        </div>
+      </div>
+
+      <div class="card-soft-marigold" style="display:flex; flex-direction:column;">
+        <span class="pill pill-gold" style="align-self:flex-start;">ITERATION 03 · AUDIO</span>
+        <h3 style="margin-top: 6px;">From Bold Beeps to Quartz Crystal Chimes</h3>
+        <p style="font-size: 10.6px; margin-top: 3px;">
+          Early WebAudio repetition tones felt too sharp and electronic for meditation. We rebuilt our sound engine with a gentle 22ms felt-mallet attack, +1.3Hz detuned sine shimmer pair, 2.756× glass harmonic, and a 2.2s airy decay ascending C5→A5 across reps 1–5 — ending in a warm Cmaj9 crystal-harp fanfare.
+        </p>
+        <div style="margin-top:auto; padding-top:8px; font-size:9.8px; font-weight:700; color:#8c6309;">
+          Synthesized locally · Zero extra audio payload
+        </div>
+      </div>
+
+      <div class="card-soft-lavender" style="display:flex; flex-direction:column;">
+        <span class="pill pill-lavender" style="align-self:flex-start;">ITERATION 04 · CHROME</span>
+        <h3 style="margin-top: 6px;">Circular × Close &amp; Zero System Emojis</h3>
+        <p style="font-size: 10.6px; margin-top: 3px;">
+          Mixed text “Close” pills and platform emojis broke brand harmony across Windows, Android, and iOS. We unified every icon to a bespoke 1.75px rounded-stroke SVG library and replaced every modal close button with one consistent 34px circular soft-sage close icon.
+        </p>
+        <div style="margin-top:auto; padding-top:8px; font-size:9.8px; font-weight:700; color:#6c4294;">
+          100% consistent visual craft across all OSes
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Real Design Iterations &amp; Layout Fixes</span>
+      <span>05 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 6 — CONTENT TRUST & CALM LOCK-SCREEN REMINDERS
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M610 920 A190 190 0 0 1 794 730 V1123 H610 Z" fill="#e6efe2" opacity="0.65" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">05 · CONTENT STRATEGY &amp; CALM NOTIFICATIONS</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--green);"></span> WORDS USERS CAN ACTUALLY BELIEVE</div>
+    <h2>60 grounded “bridge” affirmations &amp; <span class="serif" style="color: var(--green);">guilt-free reminders.</span></h2>
+    <p class="lead">
+      Research in Self-Affirmation Theory (Steele, 1988) and Cognitive Behavioral Therapy shows that hyperbolic statements (<em>“I am unstoppable and wealthy”</em>) trigger internal skepticism in people who need support most. Long-term retention comes from <strong>believable “bridge” statements</strong> paired with calm, respectful notifications.
+    </p>
+
+    <!-- 4-Tone Matrix -->
+    <div class="card mt-10">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+        <h3>4 Intentional Tones × 5 Focus Areas = 60 Grounded Lines</h3>
+        <span class="pill pill-green">25 BUNDLED KOKORO AI VOICE CLIPS</span>
+      </div>
+      <div class="g4">
+        <div style="background:var(--green-tint); border:1px solid #d6e4d1; border-radius:12px; padding:9px;">
+          <span class="pill pill-green" style="font-size:8.6px;">GENTLE</span>
+          <p style="font-size:10.4px; color:var(--ink); font-weight:700; margin-top:6px;">“I am growing at my own pace.”</p>
+          <p style="font-size:9px; margin-top:5px;">Rooted in self-compassion practice</p>
+        </div>
+        <div style="background:var(--fl-marigold-soft); border:1px solid #f4dfab; border-radius:12px; padding:9px;">
+          <span class="pill pill-gold" style="font-size:8.6px;">WARM</span>
+          <p style="font-size:10.4px; color:var(--ink); font-weight:700; margin-top:6px;">“I have navigated hard days before, and I can meet today.”</p>
+          <p style="font-size:9px; margin-top:5px;">Rooted in CBT evidence reflection</p>
+        </div>
+        <div style="background:var(--blue-soft); border:1px solid #d4e2fa; border-radius:12px; padding:9px;">
+          <span class="pill pill-blue" style="font-size:8.6px;">DIRECT</span>
+          <p style="font-size:10.4px; color:var(--ink); font-weight:700; margin-top:6px;">“I choose clarity over rush in this moment.”</p>
+          <p style="font-size:9px; margin-top:5px;">Rooted in Stoic attention training</p>
+        </div>
+        <div style="background:var(--fl-rose-soft); border:1px solid #f5cfd9; border-radius:12px; padding:9px;">
+          <span class="pill pill-rose" style="font-size:8.6px;">BOLD</span>
+          <p style="font-size:10.4px; color:var(--ink); font-weight:700; margin-top:6px;">“My voice deserves to be heard calmly and clearly.”</p>
+          <p style="font-size:9px; margin-top:5px;">Rooted in self-efficacy theory</p>
+        </div>
+      </div>
+      <p style="font-size: 10.2px; margin-top: 8px;">
+        <strong>Subtle provenance, never clinical lecture:</strong> Every completed day reveals a quiet 4-word note (e.g. <em>“Rooted in self-compassion practice”</em>) inside the plant memory sheet — building quiet trust without making medical or therapeutic claims.
+      </p>
+    </div>
+
+    <!-- Calm Lock Screen Reminder Design + Real Screenshot -->
+    <div class="g2 mt-12" style="grid-template-columns: 1.12fr 0.88fr; gap: 14px; align-items: center; flex: 1;">
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <span class="pill pill-rose">LOCK-SCREEN DESIGN CONTRAST</span>
+          <h3 style="font-size: 15px; margin-top: 6px;">How a reminder looks on your Lock Screen defines how your brand feels.</h3>
+          <p style="font-size: 11px; margin-top: 4px;">
+            During competitor research, we captured a real iOS Lock Screen Live Activity from a leading affirmation app: a pulsing <strong>“SPECIAL OFFER — ENDS IN 3:21:08 — 41% off forever”</strong> banner sitting over the user’s morning wallpaper.
+          </p>
+        </div>
+
+        <!-- Industry Anti-Pattern vs Ours -->
+        <div style="background:#fff5f6; border:1px solid #f3cdd3; border-radius:14px; padding:10px 12px;">
+          <div style="font-size:9px; font-weight:800; color:#b52451; letter-spacing:0.8px;">INDUSTRY ANTI-PATTERN (REJECTED)</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px;">
+            <div>
+              <strong style="font-size:11.5px; color:#3b1a22;">SPECIAL OFFER · Limited time only!</strong>
+              <div style="font-size:10px; color:#7d4d57;">Don’t lose your 12-day streak! Claim now.</div>
+            </div>
+            <span style="font-family:monospace; font-weight:800; font-size:13px; color:#b52451;">3:21:08</span>
+          </div>
+        </div>
+
+        <div style="background:#f2f8f0; border:1.5px solid var(--green); border-radius:14px; padding:11px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:9px; font-weight:800; color:var(--green); letter-spacing:0.8px;">SEED OF AFFIRMATION V3 · CALM NUDGE</span>
+            <span style="font-size:9.5px; color:var(--muted);">8:30 AM</span>
+          </div>
+          <div style="margin-top:5px;">
+            <strong style="font-size:12px; color:var(--ink);">Good morning, Sahil — a quiet moment for Confidence</strong>
+            <div style="font-size:10.6px; color:var(--muted); margin-top:2px;">“I have navigated hard days before, and I can meet today.” · 1 minute to plant today’s bloom.</div>
+          </div>
+        </div>
+
+        <p style="font-size: 10.6px;">
+          Users see this exact <strong>live Lock-Screen preview</strong> right inside Onboarding Step 5 and Reminder settings — synced identically to Capacitor Native Local Notifications (Android &amp; iOS).
+        </p>
+      </div>
+
+      <div class="showcase-band" style="background: linear-gradient(145deg, #f5eefb 0%, #eef4fd 100%); border:1px solid #dde0f5; justify-content:center; padding: 14px;">
+        <div style="width: 196px; text-align:center;">
+          <div class="phone-frame sm" style="width: 196px;">
+            <img src="./shots/03-onboarding-reminder.png" alt="Step 5 Calm Lock-Screen Notification Preview" />
+          </div>
+          <div class="phone-cap">Live Lock-Screen Preview <span>Honest opt-in · Zero urgency timers</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Content Strategy &amp; Calm Notifications</span>
+      <span>06 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 7 — MULTISENSORY CELEBRATION & SHAREABLE BLOOM CARD
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 0 H280 A260 260 0 0 1 0 260 Z" fill="#fdecf1" opacity="0.65" />
+    <path d="M580 1123 A220 220 0 0 1 794 900 V1123 Z" fill="#fef7e3" opacity="0.85" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">06 · EMOTIONAL REWARD · CELEBRATION &amp; SHARING</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--fl-rose);"></span> CLOSING THE HABIT LOOP WITH JOY</div>
+    <h2>Planting a bloom should feel like <span class="serif" style="color: var(--fl-rose);">sunlight breaking through.</span></h2>
+    <p class="lead">
+      Completing 5 calm repetitions deserves more than a flat checkmark. When the hand-transplant animation finishes placing today’s flower into the soil, V3 orchestrates three synchronized sensory layers — unclipped botanical confetti, a golden light sweep, and a warm Cmaj9 crystal-harp chord — plus a local PNG Bloom Card you can keep or share.
+    </p>
+
+    <div class="g2 mt-12" style="grid-template-columns: 0.96fr 1.04fr; gap: 15px; align-items: center; flex: 1;">
+      <!-- Real Celebrate Screen with Live Unclipped Confetti & Golden Shimmer! -->
+      <div class="showcase-band" style="background: linear-gradient(155deg, #fdecf1 0%, #fef7e3 54%, #eef4fd 100%); border:1px solid #f0dbe2; justify-content:center; padding: 18px 14px;">
+        <div style="width: 224px; text-align:center;">
+          <div class="phone-frame" style="width: 224px;">
+            <img src="./shots/07-celebrate-confetti.png" alt="Live Celebrate Screen with Unclipped Radial Confetti and Golden Shimmer" />
+          </div>
+          <div class="phone-cap">Live Production Capture · Mid-Burst <span>Notice petals flying freely outside the card + golden diagonal shimmer</span></div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="card-soft-rose">
+          <span class="pill pill-rose">LAYER 01 · FULL-VIEWPORT RADIAL CONFETTI</span>
+          <h3 style="margin-top: 5px;">44–56 botanical petals erupting from behind the flower</h3>
+          <p style="font-size: 10.8px;">
+            Inspired by fluid Rive celebrations and sketched by hand, our radial confetti overlay mounts a fixed full-screen canvas (pointer-events disabled) that bursts curved ribbons, petals, leaves, and golden pollen dots outward in our exact garden palette — never cropped by card walls.
+          </p>
+        </div>
+
+        <div class="card-soft-marigold">
+          <span class="pill pill-gold">LAYER 02 · SUNLIGHT SHIMMER &amp; CMAJ9 HARP</span>
+          <h3 style="margin-top: 5px;">Warm audio-visual resonance</h3>
+          <p style="font-size: 10.8px;">
+            As the confetti arcs outward, a diagonal golden sheen sweeps gently across the flower and summary card (1.7s ease-out), accompanied by a synthesized 5-note Cmaj9 crystal-harp arpeggio (C5 · E5 · G5 · B5 · D6) and subtle celebratory haptic tap.
+          </p>
+        </div>
+
+        <div class="card-soft-sage">
+          <span class="pill pill-green">LAYER 03 · SHAREABLE 1080×1350 BLOOM CARD</span>
+          <h3 style="margin-top: 5px;">Private by default, shareable in one tap</h3>
+          <p style="font-size: 10.8px;">
+            The Bloom Card exporter renders an Instagram/Stories-ready 1080×1350 botanical keepsake locally on an offscreen canvas — showing today’s flower, affirmation quote, flower number (#15 of 30), and grower name — shared via native Web Share API or downloaded as PNG with zero server uploads.
+          </p>
+        </div>
+
+        <div class="card" style="padding: 9px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <div>
+            <strong style="font-size: 11px; color: var(--ink);">Thoughtful Post-Ritual Care</strong>
+            <div style="font-size: 10px; color: var(--muted);">Gentle reminder to switch Do Not Disturb back off when eyes open.</div>
+          </div>
+          <span class="pill pill-blue" style="white-space: nowrap; flex: none;">ZERO FORGOTTEN DND</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Celebration Motion, Sound &amp; Shareable Bloom Card</span>
+      <span>07 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 8 — LIVING GARDEN (DAY/NIGHT) & SEPARATE GROWTH TRACKER
+     (HIGH-CONTRAST TWILIGHT EDITORIAL SPREAD!)
+========================================================= -->
+<section class="page night-theme">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <circle cx="705" cy="95" r="46" fill="#ffda59" opacity="0.16" />
+    <path d="M688 64 A28 28 0 1 0 726 106 A22 22 0 1 1 688 64 Z" fill="#ffda59" opacity="0.88" />
+    <circle cx="120" cy="180" r="2" fill="#ffda59" opacity="0.7" />
+    <circle cx="590" cy="140" r="1.8" fill="#ffffff" opacity="0.6" />
+    <circle cx="480" cy="88" r="2.2" fill="#ffda59" opacity="0.5" />
+    <circle cx="640" cy="215" r="1.6" fill="#ffffff" opacity="0.55" />
+    <circle cx="88" cy="960" r="140" fill="#256849" opacity="0.22" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">07 · THE LIVING WORLD · GARDEN &amp; GROWTH</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--fl-marigold);"></span> DAYLIGHT · TWILIGHT · PERMANENT MEMORIES</div>
+    <h2>A living sanctuary that shifts <span class="serif" style="color: #ffda59;">from morning sun to moonlight.</span></h2>
+    <p class="lead">
+      A core architectural rule we protected from Day 1: <strong>never collapse the emotional garden into a spreadsheet</strong>. The Living Garden grows organically across 30 lush spaces (automatically shifting between morning sunlight and starlit night), while the Calendar and 30-Slot Plant Collection stay calmly organized on <em>My Growth</em>.
+    </p>
+
+    <!-- 3 Real 2x Retina Mobile Mockups: Day Garden, Night Garden, My Growth -->
+    <div class="showcase-band mt-12" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.13); padding: 16px 14px;">
+      <div style="width: 178px; text-align:center;">
+        <div class="phone-frame sm night-glow" style="width: 178px;">
+          <img src="./shots/08-garden-day.png" alt="30-Plant Living Garden Daytime" />
+        </div>
+        <div class="phone-cap">Living Garden · Daylight <span>30 blooming species, bees &amp; watering</span></div>
+      </div>
+
+      <div style="width: 178px; text-align:center;">
+        <div class="phone-frame sm night-glow" style="width: 178px;">
+          <img src="./shots/09-garden-night.png" alt="30-Plant Living Garden Nighttime" />
+        </div>
+        <div class="phone-cap">Living Garden · Twilight <span>Auto local-time night sky &amp; moon</span></div>
+      </div>
+
+      <div style="width: 178px; text-align:center;">
+        <div class="phone-frame sm night-glow" style="width: 178px;">
+          <img src="./shots/10-growth-tracker.png" alt="My Growth Calendar and 30-Slot Plant Collection" />
+        </div>
+        <div class="phone-cap">My Growth · Separate Tracker <span>Monthly calendar + 30-slot collection</span></div>
+      </div>
+    </div>
+
+    <div class="g3 mt-12" style="align-items: stretch;">
+      <div class="card-night" style="padding: 14px;">
+        <span class="pill" style="background: rgba(255,218,89,0.18); color: #ffda59;">TAPPABLE MEMORIES</span>
+        <h3 style="margin-top: 7px;">Every flower remembers its day</h3>
+        <p style="font-size: 10.8px; margin-top: 4px;">
+          Tap any bloom directly inside the living SVG garden to revisit the exact date, intention, affirmation quote, and subtle origin note you planted on that day.
+        </p>
+      </div>
+
+      <div class="card-night" style="padding: 14px;">
+        <span class="pill" style="background: rgba(119,141,227,0.22); color: #c4d0ff;">ONE BLOOM PER LOCAL DAY</span>
+        <h3 style="margin-top: 7px;">Ritual pacing, never grinding</h3>
+        <p style="font-size: 10.8px; margin-top: 4px;">
+          Timezone-safe local-date rules ensure one collectible bloom per calendar day — while unlimited free practice sessions remain open anytime you need calm.
+        </p>
+      </div>
+
+      <div class="card-night" style="padding: 14px;">
+        <span class="pill" style="background: rgba(81,164,103,0.24); color: #9ce0ad;">INFINITE EXPANSION</span>
+        <h3 style="margin-top: 7px;">Keep Garden 01 forever</h3>
+        <p style="font-size: 10.8px; margin-top: 4px;">
+          When 30/30 spaces bloom, Garden 01 is preserved permanently. Users can keep practicing free forever, or unlock 30 fresh spaces in Garden 02 for a fair one-time $1.
+        </p>
+      </div>
+    </div>
+
+    <div class="card-night mt-10" style="display:flex; align-items:center; justify-content:space-between; gap:14px; padding: 11px 16px;">
+      <div>
+        <strong style="font-size:11.2px; color:#ffda59;">Automatic Local-Time Lighting</strong>
+        <div style="font-size:10.4px; color:rgba(235,243,255,0.78); margin-top:2px;">Morning sunlight runs 06:00–18:59; starlit twilight begins at 19:00 — with instant one-tap Day/Night override anytime.</div>
+      </div>
+      <span class="pill" style="background: rgba(255,255,255,0.12); color: #ffffff; white-space:nowrap; flex:none;">TIMEZONE-SAFE</span>
+    </div>
+
+    <div class="run-foot">
+      <span>Living Garden &amp; Growth Tracking Architecture</span>
+      <span>08 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 9 — BOTANICAL DESIGN SYSTEM & VISUAL LANGUAGE PLATE
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 0 H180 A180 180 0 0 1 0 180 Z" fill="#fef7e3" opacity="0.7" />
+    <path d="M620 1123 A180 180 0 0 1 794 940 V1123 Z" fill="#eef1fc" opacity="0.7" />
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">08 · BOTANICAL DESIGN SYSTEM</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--fl-lavender);"></span> COLOR · TYPOGRAPHY · BESPOKE ICONOGRAPHY</div>
+    <h2>A visual language <span class="serif" style="color: var(--green);">harvested from the garden.</span></h2>
+    <p class="lead">
+      Every color token in Seed of Affirmation V3 serves an emotional role: warm parchment softens screen glare in the morning, deep forest ink delivers effortless WCAG contrast, and our six living-garden flower pigments bring joyful life to celebrations, blooms, and milestones without ever feeling neon or loud.
+    </p>
+
+    <!-- Core Surfaces + 6 Living Garden Flower Pigments -->
+    <div class="mt-10">
+      <div class="eyebrow" style="margin-bottom: 5px;">CORE EDITORIAL SURFACES &amp; LIVING GARDEN FLOWER PALETTE</div>
+      <div class="swatch-grid">
+        <div class="swatch">
+          <div class="swatch-top" style="background: #20372e; color: #fff;">#20372E</div>
+          <div class="swatch-body"><strong>Forest Ink</strong><span>Primary typography</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #256849; color: #fff;">#256849</div>
+          <div class="swatch-body"><strong>Botanical Emerald</strong><span>Brand &amp; active stems</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #2058e8; color: #fff;">#2058E8</div>
+          <div class="swatch-body"><strong>Cobalt Action</strong><span>Primary Auto-Flow CTA</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #f7f8f2; color: #20372e; border-bottom:1px solid #e3e9de;">#F7F8F2</div>
+          <div class="swatch-body"><strong>Warm Parchment</strong><span>Glare-free canvas</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #eef4fd; color: #20372e; border-bottom:1px solid #d7e4fa;">#EEF4FD</div>
+          <div class="swatch-body"><strong>Morning Sky</strong><span>Bauhaus pot backdrop</span></div>
+        </div>
+
+        <!-- Row 2: The 5 Vibrantly Blooming Flower Colors! -->
+        <div class="swatch">
+          <div class="swatch-top" style="background: #ef5680; color: #fff;">#EF5680</div>
+          <div class="swatch-body"><strong>Rose Petal</strong><span>Garden blossom #1</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #f3bf43; color: #20372e;">#F3BF43</div>
+          <div class="swatch-body"><strong>Marigold Sun</strong><span>Sunflower &amp; shimmer</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #778de3; color: #fff;">#778DE3</div>
+          <div class="swatch-body"><strong>Periwinkle</strong><span>Garden blossom #3</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #ef914b; color: #fff;">#EF914B</div>
+          <div class="swatch-body"><strong>Tangerine</strong><span>Coral tulip &amp; terracotta</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-top" style="background: #ad83cf; color: #fff;">#AD83CF</div>
+          <div class="swatch-body"><strong>Wild Lavender</strong><span>Garden blossom #5</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Typography Scale (WCAG 2.2 AA Fluid rem) & Component Anatomy -->
+    <div class="g2 mt-10" style="grid-template-columns: 1.18fr 0.82fr;">
+      <div class="card" style="padding: 10px 12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span class="pill pill-green">WCAG 2.2 AA MOBILE TYPOGRAPHY (FLUID REM)</span>
+          <span style="font-size:8.6px; font-weight:750; color:var(--green);">200% RESIZE READY</span>
+        </div>
+        <div style="display:grid; gap:5px; margin-top: 7px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid #edf2ea; padding-bottom:4px;">
+            <span style="font-size:19px; font-weight:800; letter-spacing:-0.8px; line-height:1.08; color:var(--ink);">Good things grow.</span>
+            <span style="font-size:8.6px; color:var(--muted); text-align:right;"><strong>Display H1</strong> · 1.875–3.125rem (30–50px)<br/>12.4:1 AAA · LH 1.08</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid #edf2ea; padding-bottom:4px;">
+            <span style="font-size:14px; font-weight:760; letter-spacing:-0.3px; color:var(--ink);">“I grow at my own pace.”</span>
+            <span style="font-size:8.6px; color:var(--muted); text-align:right;"><strong>Ritual Quote</strong> · 1.31–1.875rem (21–30px)<br/>12.4:1 AAA · Max 22ch</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid #edf2ea; padding-bottom:4px;">
+            <span style="font-size:11.5px; color:var(--ink);">Calm daily body copy &amp; inputs</span>
+            <span style="font-size:8.6px; color:var(--muted); text-align:right;"><strong>Body Base</strong> · 1rem (16px floor, no iOS zoom)<br/>5.7:1 AA · LH 1.55 (SC 1.4.12)</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span style="font-size:9.2px; font-weight:800; letter-spacing:1.3px; color:var(--green); text-transform:uppercase;">YOUR LITTLE MOMENT · CAPTION</span>
+            <span style="font-size:8.6px; color:var(--muted); text-align:right;"><strong>Caption / Eyebrow</strong> · 0.81 / 0.75rem (13 / 12px)<br/>6.4:1 AA · ≥44px Touch Targets (SC 2.5.8)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 10px 12px;">
+        <span class="pill pill-blue">TACTILE MICRO-COMPONENTS</span>
+        <div style="display:grid; gap:8px; margin-top: 8px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size:10px; font-weight:650;">Circular Close (44px hit)</span>
+            <span style="width:28px; height:28px; border-radius:99px; background:#f1f5ee; border:1px solid #e3e9de; display:inline-grid; place-items:center; color:var(--ink); font-weight:700;">×</span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size:10px; font-weight:650;">Practice Toggle</span>
+            <span style="background:var(--green-soft); padding:2.5px; border-radius:9px; display:inline-flex; gap:2px; font-size:9px; font-weight:700;">
+              <span style="background:#fff; color:var(--ink); padding:3.5px 8px; border-radius:6px;">Auto</span>
+              <span style="color:var(--muted); padding:3.5px 8px;">Touch</span>
+            </span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size:10px; font-weight:650;">Rep Dots (1 → 5)</span>
+            <span style="display:inline-flex; gap:3.5px; align-items:center;">
+              <span style="width:18px; height:18px; border-radius:99px; background:var(--green); color:#fff; display:inline-grid; place-items:center; font-size:8.5px;">✓</span>
+              <span style="width:18px; height:18px; border-radius:99px; background:var(--green); color:#fff; display:inline-grid; place-items:center; font-size:8.5px;">✓</span>
+              <span style="width:18px; height:18px; border-radius:99px; background:#fff; border:1.5px solid var(--green); color:var(--green); display:inline-grid; place-items:center; font-size:8.5px; font-weight:800; box-shadow:0 0 0 2.5px rgba(37,104,73,0.16);">3</span>
+              <span style="width:18px; height:18px; border-radius:99px; background:#fff; border:1.5px solid var(--line); color:var(--muted); display:inline-grid; place-items:center; font-size:8.5px;">4</span>
+              <span style="width:18px; height:18px; border-radius:99px; background:#fff; border:1.5px solid var(--line); color:var(--muted); display:inline-grid; place-items:center; font-size:8.5px;">5</span>
+            </span>
+          </div>
+          <div style="background:var(--green-tint); border-radius:8px; padding:5px 7px; font-size:8.8px; color:var(--green); font-weight:700;">
+            WCAG 2.2 AA · Blue CTA 5.3:1 · Focus Ring #F3BA46
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unified 1.75px Custom SVG Icon Library -->
+    <div class="mt-10">
+      <div class="eyebrow" style="margin-bottom: 6px;">UNIFIED 1.75PX ROUNDED-STROKE SVG ICONOGRAPHY (ZERO SYSTEM EMOJIS)</div>
+      <div class="icon-grid">
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M12 22V12M12 15C5 15 2 11 2 5c6 0 10 3 10 10ZM12 12C12 5 16 2 22 2c0 6-4 10-10 10Z"/></svg><span>Garden</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></svg><span>Today</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18"/></svg><span>Growth</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg><span>Profile</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></svg><span>Listen</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg><span>Sound</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l5 6M21 9l-5 6"/></svg><span>Mute</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg><span>Sliders</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 7 2 7H4s2-2 2-7"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span>Chime</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg><span>DND</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span>Day</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/></svg><span>Water</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 5.3M20 4v7h-7"/></svg><span>Swap</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2-2.5 3.5"/></svg><span>Guide</span></div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Close</span></div>
+      </div>
+    </div>
+
+    <!-- Living Garden Flora Specimen (Real SVG species from FlowerSvg.tsx) -->
+    <div class="card-soft-sage mt-10" style="padding: 12px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+        <span class="pill pill-green">LIVING GARDEN FLORA SPECIMEN · 6 PROCEDURAL SVG SPECIES</span>
+        <span style="font-size:9.5px; color:var(--muted); font-weight:600;">Pure crisp vector art · Scales infinitely</span>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(6, 1fr); gap: 8px; text-align:center;">
+        <div style="background:#fff; border:1px solid #dce6d7; border-radius:12px; padding:8px 4px 6px;">
+          <svg width="42" height="52" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ef5680"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ef5680"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+          <div style="font-size:9px; font-weight:750; color:var(--ink);">Rose Blossom</div>
+        </div>
+        <div style="background:#fff; border:1px solid #dce6d7; border-radius:12px; padding:8px 4px 6px;">
+          <svg width="42" height="52" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(0 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(36 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(72 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(108 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(144 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(180 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(216 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(252 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(288 0 -49)" fill="#f7c641"/>
+            <ellipse cy="-62" rx="5" ry="12" transform="rotate(324 0 -49)" fill="#f7c641"/>
+            <circle cy="-49" r="10" fill="#795835"/>
+          </svg>
+          <div style="font-size:9px; font-weight:750; color:var(--ink);">Golden Sun</div>
+        </div>
+        <div style="background:#fff; border:1px solid #dce6d7; border-radius:12px; padding:8px 4px 6px;">
+          <svg width="42" height="52" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+            <path d="M-17 -69Q-7 -67 0 -57Q8 -67 17 -69V-51Q17 -35 0 -35Q-17 -35 -17 -51Z" fill="#ee8b6e"/>
+          </svg>
+          <div style="font-size:9px; font-weight:750; color:var(--ink);">Coral Tulip</div>
+        </div>
+        <div style="background:#fff; border:1px solid #dce6d7; border-radius:12px; padding:8px 4px 6px;">
+          <svg width="42" height="52" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#778de3"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#778de3"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+          <div style="font-size:9px; font-weight:750; color:var(--ink);">Periwinkle</div>
+        </div>
+        <div style="background:#fff; border:1px solid #dce6d7; border-radius:12px; padding:8px 4px 6px;">
+          <svg width="42" height="52" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ef914b"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ef914b"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ef914b"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ef914b"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ef914b"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ef914b"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+          <div style="font-size:9px; font-weight:750; color:var(--ink);">Tangerine</div>
+        </div>
+        <div style="background:#fff; border:1px solid #dce6d7; border-radius:12px; padding:8px 4px 6px;">
+          <svg width="42" height="52" viewBox="-30 -80 60 85" aria-hidden="true">
+            <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ad83cf"/>
+            <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ad83cf"/>
+            <circle cy="-49" r="10" fill="#ffd65b"/>
+          </svg>
+          <div style="font-size:9px; font-weight:750; color:var(--ink);">Wild Lavender</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-foot">
+      <span>Botanical Design System &amp; Visual Language</span>
+      <span>09 / 10</span>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     PAGE 10 — ENGINEERING EXECUTION, ETHICS & CLOSING REFLECTION
+========================================================= -->
+<section class="page">
+  <svg class="bg-decor" viewBox="0 0 794 1123" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 915 Q200 860 400 905 T794 890 V1123 H0 Z" fill="#e6efe2" opacity="0.85" />
+    <!-- Living Garden Bouquet Finale along bottom edge -->
+    <g transform="translate(92 1030) scale(0.85)">
+      <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+      <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#ef5680"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#ef5680"/>
+      <circle cy="-49" r="10" fill="#ffd65b"/>
+    </g>
+    <g transform="translate(175 1038) scale(0.75)">
+      <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+      <path d="M-17 -69Q-7 -67 0 -57Q8 -67 17 -69V-51Q17 -35 0 -35Q-17 -35 -17 -51Z" fill="#ee8b6e"/>
+    </g>
+    <g transform="translate(620 1036) scale(0.78)">
+      <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M0 -24Q5 -42 24 -39Q23 -23 0 -24Z" fill="#2f8654"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(0 0 -49)" fill="#778de3"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(60 0 -49)" fill="#778de3"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(120 0 -49)" fill="#778de3"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(180 0 -49)" fill="#778de3"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(240 0 -49)" fill="#778de3"/>
+      <ellipse cy="-62" rx="9" ry="14" transform="rotate(300 0 -49)" fill="#778de3"/>
+      <circle cy="-49" r="10" fill="#ffd65b"/>
+    </g>
+    <g transform="translate(700 1028) scale(0.88)">
+      <path d="M0 0Q-2 -25 0 -49" stroke="#267c4e" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M0 -12Q-23 -10 -25 -28Q-6 -34 0 -12Z" fill="#51a467"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(0 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(36 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(72 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(108 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(144 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(180 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(216 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(252 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(288 0 -49)" fill="#f7c641"/>
+      <ellipse cy="-62" rx="5" ry="12" transform="rotate(324 0 -49)" fill="#f7c641"/>
+      <circle cy="-49" r="10" fill="#795835"/>
+    </g>
+  </svg>
+
+  <div class="page-inner">
+    <div class="run-head">
+      <span class="run-brand">09 · SHIPPED ENGINEERING, ETHICS &amp; OUTCOMES</span>
+      <span>SEED OF AFFIRMATION V3</span>
+    </div>
+
+    <div class="eyebrow"><span class="eyebrow-dot" style="background: var(--green);"></span> DESIGN THAT ACTUALLY SHIPS</div>
+    <h2>Verified end-to-end across <span class="serif" style="color: var(--green);">web, Android &amp; iOS.</span></h2>
+    <p class="lead">
+      Rather than stopping at static Figma screens, every UX decision in this case study was engineered, tested, and verified inside a single shared React + TypeScript + Vite PWA + Capacitor 8 codebase — preserving backward compatibility for existing gardeners through Zod state migrations.
+    </p>
+
+    <!-- Honest, Verified Engineering Metrics -->
+    <div class="g4 mt-12">
+      <div class="kpi-card">
+        <div class="kpi-num" style="color: var(--green);">72 / 72</div>
+        <div class="kpi-label">Automated Tests Passing</div>
+        <div class="kpi-sub">17 Vitest suites covering ritual, audio, preloader &amp; tour</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num" style="color: var(--blue);">0 px</div>
+        <div class="kpi-label">Horizontal Overflow</div>
+        <div class="kpi-sub">Playwright E2E verified across 1440, 768, 412, 390 &amp; 320px</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num" style="color: var(--fl-rose);">55</div>
+        <div class="kpi-label">Offline Precached Assets</div>
+        <div class="kpi-sub">Workbox SW + 25 Kokoro AI voice MP3s + 5 ambient tracks</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num" style="color: var(--fl-tangerine);">3</div>
+        <div class="kpi-label">Synced App Targets</div>
+        <div class="kpi-sub">Installable PWA + Capacitor 8 Android &amp; iOS shells</div>
+      </div>
+    </div>
+
+    <!-- Ethical Business Model & Privacy Commitments -->
+    <div class="g2 mt-12">
+      <div class="card">
+        <span class="pill pill-green">ETHICAL MONETIZATION · ZERO SUBSCRIPTION TRAPS</span>
+        <h3 style="margin-top: 6px;">Fair, transparent, one-time extras</h3>
+        <div style="display:grid; gap:7px; margin-top:7px; font-size:11px;">
+          <div style="display:flex; justify-content:space-between; border-bottom:1px solid #edf2ea; padding-bottom:5px;">
+            <span><strong>Core Daily Ritual &amp; Garden 01 (30 plants)</strong></span>
+            <strong style="color:var(--green);">Free forever</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; border-bottom:1px solid #edf2ea; padding-bottom:5px;">
+            <span><strong>Practice when Garden is full</strong></span>
+            <strong style="color:var(--green);">Always free</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; border-bottom:1px solid #edf2ea; padding-bottom:5px;">
+            <span><strong>Custom Affirmations (personal lines)</strong></span>
+            <strong style="color:var(--blue);">$2 one-time</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between;">
+            <span><strong>Expand Living Garden (+30 permanent spaces)</strong></span>
+            <strong style="color:var(--fl-tangerine);">$1 per garden</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-soft-sky">
+        <span class="pill pill-blue">PRIVACY &amp; SAFETY BY ARCHITECTURE</span>
+        <h3 style="margin-top: 6px;">Built to earn quiet trust</h3>
+        <ul style="margin: 7px 0 0 15px; padding: 0; font-size: 10.8px; color: var(--muted); display:grid; gap:5px;">
+          <li><strong style="color:var(--ink);">Zero raw audio storage:</strong> Speech &amp; voice stay private; manual &amp; silent modes always remain first-class.</li>
+          <li><strong style="color:var(--ink);">Offline-first guest mode:</strong> Start planting immediately with zero login wall; optional account migration preserves every flower.</li>
+          <li><strong style="color:var(--ink);">Non-medical honesty:</strong> Grounded reflective encouragement with standalone /privacy.html &amp; full export/delete rights.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Personal Founder Reflection -->
+    <div class="card mt-12" style="background: linear-gradient(135deg, #ffffff 0%, #f4faf2 100%); border: 1.5px solid #cde0c9; padding: 15px 18px;">
+      <div class="eyebrow" style="margin-bottom: 5px;">FOUNDER &amp; DESIGNER REFLECTION</div>
+      <h3 style="font-size: 16px;">What building Seed of Affirmation V3 taught me</h3>
+      <p style="font-size: 11.6px; margin-top: 6px; color: var(--ink); line-height: 1.58;">
+        “Designing a calm product is much harder than designing a loud one. Every time we felt tempted to add another toggle, another question, or another prompt, stepping back as a real first-time user showed us where friction quietly crept in. Fixing a 140-pixel vertical gap on a Pixel 7 screen, softening a chime’s attack by 20 milliseconds, letting confetti fly past a card border, and adding a single one-tap mute button taught me the same lesson: <strong>peace is built out of small, respectful details.</strong>”
+      </p>
+      <div style="margin-top: 10px; display:flex; justify-content:space-between; align-items:center; font-size: 10.5px;">
+        <strong style="color: var(--green);">— Sahil · Product Designer, Thinker &amp; Builder</strong>
+        <span style="color: var(--muted);">Seed of Affirmation V3 · December 2026</span>
+      </div>
+    </div>
+
+    <div class="run-foot" style="background: transparent; border-top-color: rgba(32,55,46,0.14);">
+      <span>Thank you for reading · Seed of Affirmation V3 Case Study</span>
+      <span>10 / 10</span>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

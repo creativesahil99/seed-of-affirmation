@@ -79,6 +79,15 @@ const BaseStateFields = {
   lighting: z.enum(['auto', 'morning', 'night']).default('auto'),
   bgm: BgmSchema,
   skipDndTip: z.boolean().default(false),
+  displayName: z.string().trim().max(24).default(''),
+  tone: z.enum(['gentle', 'warm', 'direct', 'bold']).default('gentle'),
+  preferredMode: z.enum(['auto', 'touch']).default('auto'),
+  autoPauseSeconds: z
+    .union([z.literal(3), z.literal(4), z.literal(6)])
+    .default(4),
+  coachIntroEnabled: z.boolean().default(true),
+  onboardingCompleted: z.boolean().default(false),
+  ritualTourSeen: z.boolean().default(false),
   customAffirmationsUnlocked: z.boolean().default(false),
   customAffirmations: z.array(CustomAffirmationSchema).max(50).default([]),
   land: z.number().int().min(0).default(0),
@@ -115,6 +124,13 @@ export function createFreshState(timezone: string = getLocalTimezone()): AppStat
     lighting: 'auto',
     bgm: 'auto',
     skipDndTip: false,
+    displayName: '',
+    tone: 'gentle',
+    preferredMode: 'auto',
+    autoPauseSeconds: 4,
+    coachIntroEnabled: true,
+    onboardingCompleted: false,
+    ritualTourSeen: false,
     customAffirmationsUnlocked: false,
     customAffirmations: [],
     land: 0,
@@ -177,6 +193,20 @@ export function parseAndMigrateState(
     lighting: data.lighting,
     bgm: data.bgm ?? 'auto',
     skipDndTip: data.skipDndTip ?? false,
+    displayName: data.displayName ?? '',
+    tone: data.tone ?? 'gentle',
+    preferredMode: data.preferredMode ?? 'auto',
+    autoPauseSeconds: data.autoPauseSeconds ?? 4,
+    coachIntroEnabled: data.coachIntroEnabled ?? true,
+    onboardingCompleted:
+      data.onboardingCompleted ||
+      data.started ||
+      uniquePlants.length > 0 ||
+      Object.keys(data.sessions).length > 0,
+    ritualTourSeen:
+      data.ritualTourSeen ||
+      uniquePlants.length > 0 ||
+      Object.keys(data.sessions).length > 0,
     customAffirmationsUnlocked: data.customAffirmationsUnlocked ?? false,
     customAffirmations: data.customAffirmations ?? [],
     land: clampLandIndex(data.land, effectiveCapacity),

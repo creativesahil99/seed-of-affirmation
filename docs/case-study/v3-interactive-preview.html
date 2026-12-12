@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seed of Affirmation V3 — Complete Theme & Flow Preview (Rev 2)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f1f5ee;
+      --card: #ffffff;
+      --border: #dfe7da;
+      --foreground: #20372e;
+      --muted-foreground: #53655b;
+      --primary: #256849;
+      --primary-foreground: #ffffff;
+    }
+    /* Scoped exclusively to the simulated Seed of Affirmation mobile viewport */
+    .soa-phone {
+      background: #f7f8f2;
+      color: #20372e;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    .soa-card {
+      background: #ffffff;
+      border: 1px solid #e3e9de;
+    }
+    .soa-pill-idle {
+      background: #ffffff;
+      border: 1.5px solid #e3e9de;
+      color: #20372e;
+      transition: all 160ms ease;
+    }
+    .soa-pill-idle:hover {
+      border-color: #256849;
+      background: #f1f5ee;
+    }
+    .soa-pill-active {
+      background: #e6efe2;
+      border: 1.5px solid #256849;
+      color: #20372e;
+    }
+    .soa-btn-blue {
+      background: #2058e8;
+      color: #ffffff;
+      transition: transform 120ms ease, filter 160ms ease;
+    }
+    .soa-btn-blue:hover { filter: brightness(1.06); }
+    .soa-btn-blue:active { transform: scale(0.985); }
+    .soa-btn-green {
+      background: #256849;
+      color: #ffffff;
+      transition: transform 120ms ease, filter 160ms ease;
+    }
+    .soa-btn-green:hover { filter: brightness(1.07); }
+    .soa-btn-green:active { transform: scale(0.985); }
+    .soa-btn-outline {
+      background: #ffffff;
+      border: 1.5px solid #e3e9de;
+      color: #20372e;
+    }
+    .soa-btn-outline:hover { background: #f1f5ee; }
+
+    @keyframes breathHalo {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(37, 104, 73, 0.28); transform: scale(1); }
+      50% { box-shadow: 0 0 0 9px rgba(37, 104, 73, 0); transform: scale(1.06); }
+    }
+    .soa-breath-dot {
+      animation: breathHalo 2.6s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.78); opacity: 0.5; }
+      65% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .soa-pop {
+      animation: popIn 340ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes gentleSway {
+      0%, 100% { transform: rotate(-1.4deg); }
+      50% { transform: rotate(1.4deg); }
+    }
+    .soa-sway {
+      transform-origin: 0px 0px;
+      animation: gentleSway 5s ease-in-out infinite;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .soa-sheet {
+      animation: slideUp 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes waveBar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .soa-wave i {
+      display: inline-block;
+      width: 2.5px;
+      height: 11px;
+      border-radius: 99px;
+      background: #256849;
+      animation: waveBar 1.1s ease-in-out infinite;
+    }
+    .soa-wave i:nth-child(2) { animation-delay: 0.18s; }
+    .soa-wave i:nth-child(3) { animation-delay: 0.36s; }
+    .soa-wave i:nth-child(4) { animation-delay: 0.54s; }
+    @keyframes petalFall {
+      0% { transform: translateY(-16px) translateX(0) rotate(0deg) scale(0.8); opacity: 0; }
+      15% { opacity: 0.95; }
+      85% { opacity: 0.9; }
+      100% { transform: translateY(250px) translateX(var(--dx, 14px)) rotate(260deg) scale(1); opacity: 0; }
+    }
+    .soa-petal {
+      position: absolute;
+      top: 0;
+      pointer-events: none;
+      animation: petalFall 2.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+    }
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-120%) skewX(-20deg); opacity: 0; }
+      35% { opacity: 0.55; }
+      100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
+    }
+    .soa-shimmer-sweep {
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 218, 89, 0.42), rgba(255, 255, 255, 0.7), transparent);
+      pointer-events: none;
+      animation: shimmerSweep 1.6s ease-out 0.15s 1 forwards;
+    }
+    @keyframes sparkleTwinkle {
+      0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.45; }
+      50% { transform: scale(1.22) rotate(18deg); opacity: 1; }
+    }
+    .soa-twinkle {
+      animation: sparkleTwinkle 1.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- Top Review Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="space-y-1">
+        <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">Rev 2 · Seed of Affirmation V3 Complete Preview</div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)]">Theme SVG Icons · Velvet Chimes · Kokoro AI Voice · Full 4-Tab App</h1>
+        <p class="text-xs text-[var(--muted-foreground)]">Updated with softer chimes, zero emojis (100% custom 1.7px stroke icons), Kokoro AI voice + BGM ducking, Living Garden, 30-Day Tracker, $2 Custom Quotes &amp; $1 Garden Expansion.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button id="prevBtn" class="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border)] bg-[var(--background)] hover:opacity-85">← Previous</button>
+        <span id="stepBadge" class="px-3 py-2 text-xs font-mono rounded-xl bg-[var(--background)] border border-[var(--border)]">1 / 12</span>
+        <button id="nextBtn" class="px-3 py-2 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">Next →</button>
+      </div>
+    </header>
+
+    <!-- Flow State Strip -->
+    <nav aria-label="V3 Flow States" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+      <div id="stepNav" class="flex flex-wrap gap-2"></div>
+    </nav>
+
+    <!-- Main Split: Phone Preview + UX Design Notes -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Phone Stage -->
+      <div class="lg:col-span-6 flex justify-center">
+        <div class="w-full max-w-[390px] rounded-[42px] p-3 bg-[var(--card)] border-2 border-[var(--border)] shadow-xl">
+          <!-- Phone Viewport (Zero Scroll 366x724 inner frame) -->
+          <div id="phoneScreen" class="soa-phone relative w-full h-[724px] rounded-[32px] overflow-hidden flex flex-col select-none">
+            <!-- Status bar -->
+            <div class="flex items-center justify-between px-6 pt-3 pb-1 text-xs font-semibold shrink-0" style="color:#20372e;">
+              <span>9:41</span>
+              <div class="w-20 h-5 rounded-full" style="background:#20372e; opacity:0.1;"></div>
+              <span class="tracking-tight">5G · 88%</span>
+            </div>
+            <!-- Dynamic Screen Mount -->
+            <div id="screenMount" class="flex-1 flex flex-col min-h-0 relative"></div>
+            <!-- Overlay Sheet Mount -->
+            <div id="sheetMount" class="hidden absolute inset-0 z-20 flex flex-col justify-end" style="background:rgba(32,55,46,0.34);"></div>
+            <!-- Full-Viewport Unclipped Confetti Canvas (bursts from card center across entire screen) -->
+            <canvas id="confettiCanvas" class="hidden absolute inset-0 w-full h-full pointer-events-none z-30"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Design Specs & Review Notes -->
+      <aside class="lg:col-span-6 space-y-4">
+        <section id="notesCard" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4"></section>
+
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Live Prototype Controls</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Test the much softer velvet singing-bowl chime below, or click through the phone screens to verify every state.</p>
+          <div id="stateSummary" class="grid grid-cols-2 gap-2 text-xs"></div>
+          <div class="pt-1 flex flex-wrap gap-2">
+            <button id="testChimeBtn" class="px-3 py-2 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">Test soft crystal chimes (1→5)</button>
+            <button id="testCelebrateBtn" class="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border)] bg-[var(--background)] hover:opacity-85">Test celebration shimmer &amp; sound</button>
+            <button id="resetProtoBtn" class="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border)] bg-[var(--background)] hover:opacity-85">Reset preview</button>
+          </div>
+        </section>
+
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-2.5">
+          <h2 class="text-sm font-bold text-[var(--foreground)]">Theme Icon System (1.7px Stroke Vectors — Zero Emojis)</h2>
+          <div id="iconGallery" class="flex flex-wrap gap-2 text-xs"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    /* Unified 1.7px rounded-stroke SVG icon set matching app/src/components/Icons.tsx */
+    const ICONS = {
+      garden:     `<path d="M12 22V12M12 15C5 15 2 11 2 5c6 0 10 3 10 10ZM12 12C12 5 16 2 22 2c0 6-4 10-10 10Z"/>`,
+      sliders:    `<path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>`,
+      headphones: `<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/>`,
+      moon:       `<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/>`,
+      sun:        `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l-2 2"/>`,
+      bell:       `<path d="M6 9a6 6 0 1 1 12 0c0 5 2 7 2 7H4s2-2 2-7"/><path d="M10 19a2 2 0 0 0 4 0"/>`,
+      sound:      `<path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>`,
+      soundOff:   `<path d="M3 9h4l5-5v16l-5-5H3zM16 9l5 6M21 9l-5 6"/>`,
+      touch:      `<path d="M12 11V5a2 2 0 1 1 4 0v6"/><path d="M16 10a2 2 0 1 1 4 0v4a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2.5-3.5a1.8 1.8 0 0 1 2.8-2.2L10 14V5a2 2 0 0 1 2-2"/>`,
+      play:       `<polygon points="7 4 20 12 7 20 7 4" fill="currentColor" stroke="none"/>`,
+      pause:      `<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>`,
+      calendar:   `<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18M8 15h2M14 15h2"/>`,
+      user:       `<circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/>`,
+      spark:      `<path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2Z"/>`,
+      refresh:    `<path d="M20 11a8 8 0 1 0-2 5.3M20 4v7h-7"/>`,
+      drop:       `<path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/>`,
+      share:      `<path d="M12 3v12M8 7l4-4 4 4M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>`,
+      pen:        `<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>`,
+      plus:       `<path d="M12 5v14M5 12h14"/>`,
+      chevron:    `<path d="m6 9 6 6 6-6"/>`,
+      check:      `<path d="m5 12 4 4L19 6"/>`,
+      close:      `<path d="M18 6 6 18M6 6l12 12"/>`,
+      mic:        `<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>`,
+    };
+
+    function icon(name, size = 16, extraClass = '') {
+      return `<svg class="inline-block shrink-0 ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+    }
+
+    const STEPS = [
+      { id: 'splash',      group: 'Onboarding',  label: '1. Splash' },
+      { id: 'q1_name',     group: 'Onboarding',  label: '2. Name' },
+      { id: 'q2_intent',   group: 'Onboarding',  label: '3. Intention' },
+      { id: 'q3_tone',     group: 'Onboarding',  label: '4. Tone' },
+      { id: 'q4_mode',     group: 'Onboarding',  label: '5. Mode' },
+      { id: 'q5_remind',   group: 'Onboarding',  label: '6. Reminder' },
+      { id: 'ready',       group: 'Onboarding',  label: '7. Ready Card' },
+      { id: 'ritual_auto', group: 'Today Tab',   label: '8. Ritual · Auto' },
+      { id: 'ritual_tap',  group: 'Today Tab',   label: '9. Ritual · Touch' },
+      { id: 'garden_tab',  group: 'Garden Tab',  label: '10. Living Garden' },
+      { id: 'growth_tab',  group: 'Growth Tab',  label: '11. 30-Day Tracker' },
+      { id: 'profile_tab', group: 'Profile Tab', label: '12. Profile · $1 & $2' },
+    ];
+
+    /* Real curated Kokoro-voiced affirmations from app/src/domain/affirmations.ts mapped by tone priority */
+    const INTENTIONS = ['Self-love', 'Confidence', 'Gratitude', 'Inner peace', 'Personal growth'];
+    const CURATED_QUOTES = {
+      'Self-love': {
+        Gentle: ['I give myself permission to rest.', 'I am growing at my own pace.'],
+        Warm:   ['I am worthy of love and kindness.', 'I accept myself as I am.'],
+        Direct: ['I am enough, exactly as I am.', 'I accept myself as I am.'],
+        Bold:   ['I am worthy of love and kindness.', 'I am enough, exactly as I am.'],
+      },
+      Confidence: {
+        Gentle: ['I can take one small step forward.', 'I can learn from my mistakes.'],
+        Warm:   ['I am capable of growing.', 'I trust myself to make choices.'],
+        Direct: ['I trust myself to make choices.', 'I can take one small step forward.'],
+        Bold:   ['My voice deserves to be heard.', 'I am capable of growing.'],
+      },
+      Gratitude: {
+        Gentle: ['I appreciate the little things.', 'I can notice beauty around me.'],
+        Warm:   ['I welcome the good in today.', 'I am grateful for another beginning.'],
+        Direct: ['I make space for joy.', 'I appreciate the little things.'],
+        Bold:   ['I am grateful for another beginning.', 'I welcome the good in today.'],
+      },
+      'Inner peace': {
+        Gentle: ['I allow myself a quiet moment.', 'I take things one breath at a time.'],
+        Warm:   ['I am allowed to feel at peace.', 'I give myself time and space.'],
+        Direct: ['I release what I cannot control.', 'I take things one breath at a time.'],
+        Bold:   ['I release what I cannot control.', 'I am allowed to feel at peace.'],
+      },
+      'Personal growth': {
+        Gentle: ['I deserve patience and kindness.', 'I give myself permission to begin.'],
+        Warm:   ['I trust the person I am becoming.', 'I celebrate my small steps.'],
+        Direct: ['I learn something new every day.', 'I celebrate my small steps.'],
+        Bold:   ['I trust the person I am becoming.', 'I give myself permission to begin.'],
+      },
+    };
+
+    const TONES = [
+      { id: 'Gentle', title: 'Gentle & Grounding', desc: 'Soft, soothing calm Kokoro voice phrasing' },
+      { id: 'Warm',   title: 'Warm & Encouraging', desc: 'Supportive, steady everyday warmth' },
+      { id: 'Direct', title: 'Short & Direct',     desc: 'Crisp lines that are easy to repeat in mind' },
+      { id: 'Bold',   title: 'Confident & Bold',   desc: 'Grounded, empowering self-belief' },
+    ];
+
+    const BGM_TRACKS = ['Off', 'Birds & Nature', 'Soft Meditation', 'Deep Affirmation', 'Garden Planting', 'White Noise'];
+
+    const state = {
+      stepIdx: 7, // Start on Ritual · Auto so user immediately sees the upgraded minimal screen & icons
+      name: 'Sahil',
+      intention: 'Inner peace',
+      tone: 'Gentle',
+      mode: 'auto',
+      reminderTime: '08:30',
+      quoteIdx: 0,
+      bgm: 'Birds & Nature',
+      coachIntro: true,
+      pauseSec: 4,
+      soundOn: true,
+      reps: 0,
+      autoRunning: false,
+      autoPhase: 'idle', // idle | coach | ai_voice | repeat | chime | done
+      seenAutoTip: false,
+      sheet: null, // null | 'tune' | 'intention' | 'firstTip' | 'bloomCard'
+      nightGarden: false,
+    };
+
+    let autoTimers = [];
+    let audioCtx = null;
+
+    function clearAutoTimers() {
+      autoTimers.forEach((t) => clearTimeout(t));
+      autoTimers = [];
+      state.autoRunning = false;
+      state.autoPhase = 'idle';
+    }
+
+    /* Authentic soft crystal chime: warm fundamental + subtle detuned shimmer pair + delicate 2.756x quartz-glass harmonic + 2.2s airy decay */
+    function playVelvetChime(repNum) {
+      if (!state.soundOn) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        // Luminous soft pentatonic (C5, D5, E5, G5, A5) — glassy & delicate, never piercing
+        const freqs = [523.25, 587.33, 659.25, 783.99, 880.0];
+        const f = freqs[Math.min(4, Math.max(0, repNum - 1))];
+        const now = audioCtx.currentTime;
+
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(3400, now);
+        lp.frequency.exponentialRampToValueAtTime(1400, now + 1.8);
+
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.linearRampToValueAtTime(0.055, now + 0.022); // gentle felt-mallet crystal tap
+        master.gain.exponentialRampToValueAtTime(0.0003, now + 2.25); // long luminous tail
+
+        // Warm fundamental + tiny +1.3Hz detuned crystal shimmer beat
+        const oscA = audioCtx.createOscillator();
+        oscA.type = 'sine';
+        oscA.frequency.setValueAtTime(f, now);
+
+        const oscB = audioCtx.createOscillator();
+        oscB.type = 'sine';
+        oscB.frequency.setValueAtTime(f + 1.3, now);
+        const gainB = audioCtx.createGain();
+        gainB.gain.setValueAtTime(0.55, now);
+
+        // True quartz/crystal inharmonic shimmer (2.756x mode) — short, sparkling whisper
+        const oscGlass = audioCtx.createOscillator();
+        oscGlass.type = 'sine';
+        oscGlass.frequency.setValueAtTime(f * 2.756, now);
+        const gainGlass = audioCtx.createGain();
+        gainGlass.gain.setValueAtTime(0.0001, now);
+        gainGlass.gain.linearRampToValueAtTime(0.11, now + 0.015);
+        gainGlass.gain.exponentialRampToValueAtTime(0.0002, now + 0.65);
+
+        // Soft octave sparkle (2x)
+        const oscOct = audioCtx.createOscillator();
+        oscOct.type = 'sine';
+        oscOct.frequency.setValueAtTime(f * 2, now);
+        const gainOct = audioCtx.createGain();
+        gainOct.gain.setValueAtTime(0.0001, now);
+        gainOct.gain.linearRampToValueAtTime(0.16, now + 0.02);
+        gainOct.gain.exponentialRampToValueAtTime(0.0003, now + 1.15);
+
+        oscA.connect(lp);
+        oscB.connect(gainB); gainB.connect(lp);
+        oscGlass.connect(gainGlass); gainGlass.connect(lp);
+        oscOct.connect(gainOct); gainOct.connect(lp);
+        lp.connect(master);
+        master.connect(audioCtx.destination);
+
+        [oscA, oscB, oscGlass, oscOct].forEach((o) => {
+          o.start(now);
+          o.stop(now + 2.35);
+        });
+      } catch (_) {}
+    }
+
+    /* Warm botanical crystal congratulation fanfare (rising Cmaj9 harp/crystal arpeggio + airy sparkle) */
+    function playCelebrationFanfare() {
+      if (!state.soundOn) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        // Warm ascending Cmaj9 crystal arpeggio: C5, E5, G5, B5, D6, E6
+        const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51];
+        const base = audioCtx.currentTime;
+
+        notes.forEach((f, idx) => {
+          const t = base + idx * 0.11;
+          const isTop = idx >= 4;
+
+          const lp = audioCtx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(isTop ? 4200 : 3200, t);
+          lp.frequency.exponentialRampToValueAtTime(1500, t + 1.8);
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(isTop ? 0.042 : 0.052, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.00025, t + (isTop ? 2.2 : 1.7));
+
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t);
+
+          const shimmer = audioCtx.createOscillator();
+          shimmer.type = 'sine';
+          shimmer.frequency.setValueAtTime(f * 2.002, t);
+          const sGain = audioCtx.createGain();
+          sGain.gain.setValueAtTime(0.16, t);
+
+          osc.connect(lp);
+          shimmer.connect(sGain); sGain.connect(lp);
+          lp.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(t); shimmer.start(t);
+          osc.stop(t + 2.3); shimmer.stop(t + 2.3);
+        });
+      } catch (_) {}
+    }
+
+    let confettiRaf = null;
+
+    /* Full-viewport Rive-style radial fountain confetti burst (erupts from card center outward across full screen — zero cropping) */
+    function launchRadialConfetti() {
+      const canvas = document.getElementById('confettiCanvas');
+      if (!canvas) return;
+      if (confettiRaf) cancelAnimationFrame(confettiRaf);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.parentElement.clientWidth || 366;
+      const h = canvas.parentElement.clientHeight || 724;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.classList.remove('hidden');
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Origin: center of the centered Bloom Card
+      const ox = w * 0.5;
+      const oy = h * 0.48;
+      const palette = ['#f13d70', '#ffda59', '#4ba766', '#2058e8', '#f2b260', '#256849'];
+      const shapes = ['ribbon', 'petal', 'leaf', 'dot'];
+
+      const particles = Array.from({ length: 48 }, (_, i) => {
+        const angle = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.28;
+        const speed = 4.2 + Math.random() * 5.8;
+        const vx = Math.cos(angle) * speed * (0.95 + Math.random() * 0.45);
+        const vy = Math.sin(angle) * speed - (3.2 + Math.random() * 2.6);
+        return {
+          x: ox + (Math.random() - 0.5) * 26,
+          y: oy + (Math.random() - 0.5) * 26,
+          vx,
+          vy,
+          w: 6 + Math.random() * 7,
+          h: 4 + Math.random() * 6,
+          color: palette[i % palette.length],
+          shape: shapes[i % shapes.length],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.24,
+          tilt: Math.random() * Math.PI * 2,
+          vTilt: 0.08 + Math.random() * 0.14,
+          drag: 0.965 + Math.random() * 0.015,
+          gravity: 0.12 + Math.random() * 0.06,
+          alpha: 1,
+          life: 0,
+          maxLife: 115 + Math.random() * 55,
+        };
+      });
+
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        let alive = 0;
+        for (const p of particles) {
+          p.life++;
+          if (p.life >= p.maxLife) continue;
+          alive++;
+
+          p.vx *= p.drag;
+          p.vy = p.vy * p.drag + p.gravity;
+          p.x += p.vx + Math.sin(p.tilt) * 0.55;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          p.tilt += p.vTilt;
+
+          const fadeStart = p.maxLife * 0.68;
+          p.alpha = p.life > fadeStart ? Math.max(0, 1 - (p.life - fadeStart) / (p.maxLife - fadeStart)) : 1;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.scale(1, Math.cos(p.tilt) * 0.75 + 0.25);
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+
+          if (p.shape === 'ribbon') {
+            ctx.beginPath();
+            ctx.roundRect(-p.w * 0.6, -p.h * 0.35, p.w * 1.2, p.h * 0.7, 2);
+            ctx.fill();
+          } else if (p.shape === 'petal' || p.shape === 'leaf') {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.w * 0.55, p.h * 0.38, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        if (alive > 0) {
+          confettiRaf = requestAnimationFrame(tick);
+        } else {
+          canvas.classList.add('hidden');
+          confettiRaf = null;
+        }
+      }
+      confettiRaf = requestAnimationFrame(tick);
+    }
+
+    function openBloomCelebration() {
+      state.sheet = 'bloomCard';
+      playCelebrationFanfare();
+      render();
+      requestAnimationFrame(() => launchRadialConfetti());
+    }
+
+    function currentQuote() {
+      const list = CURATED_QUOTES[state.intention][state.tone];
+      return list[state.quoteIdx % list.length];
+    }
+
+    function formatTime12(hhmm) {
+      const [hStr, mStr] = hhmm.split(':');
+      const h = parseInt(hStr, 10);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `${h12}:${mStr} ${ampm}`;
+    }
+
+    function renderPotSvg(stage, heightPx = 186) {
+      const s = Math.min(5, Math.max(0, stage));
+      const scales = [0, 0, 0.42, 0.72, 1, 1];
+      const sc = scales[s];
+      return `
+        <svg viewBox="0 0 420 345" style="height:${heightPx}px;" class="w-full max-w-[248px] mx-auto block" role="img" aria-label="Plant stage ${s} of 5">
+          <ellipse cx="210" cy="212" rx="140" ry="114" fill="#e6efe2" opacity="0.68"/>
+          <circle cx="314" cy="76" r="24" fill="#ffda59" opacity="${s >= 4 ? '1' : '0.35'}"/>
+          ${s === 0 ? `
+            <g transform="translate(86 90) rotate(-8)">
+              <rect width="58" height="78" rx="6" fill="#ffda59"/>
+              <circle cx="29" cy="28" r="18" fill="#ddb53b"/>
+              <path d="M18 17Q39 14 40 39Q19 39 18 17ZM18 17L40 39" stroke="#256849" stroke-width="2" fill="none"/>
+              <text x="29" y="65" text-anchor="middle" font-size="12" font-weight="700" fill="#7a5a20">seed</text>
+            </g>
+          ` : ''}
+          <ellipse cx="210" cy="314" rx="82" ry="8" fill="#20372e" opacity="0.1"/>
+          <ellipse cx="210" cy="234" rx="68" ry="14" fill="#292c2a"/>
+          ${s === 1 ? `
+            <ellipse cx="210" cy="232" rx="16" ry="4" fill="none" stroke="#f0b75c" stroke-width="2"/>
+            <ellipse cx="210" cy="229" rx="8" ry="5" fill="#f0b75c" transform="rotate(-14 210 229)"/>
+          ` : ''}
+          ${s >= 2 ? `
+            <g transform="translate(210 234) scale(${sc})">
+              <g class="soa-sway">
+                <path d="M0 0Q-3 -80 0 -148" fill="none" stroke="#267c4e" stroke-width="8" stroke-linecap="round"/>
+                <path d="M0 -45Q-65 -44 -71 -93Q-12 -105 0 -45Z" fill="#4ba766"/>
+                ${s >= 3 ? `<path d="M0 -84Q11 -137 70 -132Q63 -83 0 -84Z" fill="#247e50"/>` : ''}
+                ${s === 4 ? `<path d="M0 -146Q-38 -169 -20 -201Q-4 -198 0 -178Q11 -199 26 -201Q41 -165 0 -146" fill="#f13d70"/>` : ''}
+                ${s >= 5 ? `
+                  ${[0,60,120,180,240,300].map(a => `<ellipse cy="-182" rx="19" ry="30" fill="#f13d70" transform="rotate(${a} 0 -148)"/>`).join('')}
+                  <circle cy="-148" r="25" fill="#ffda59"/>
+                ` : ''}
+              </g>
+            </g>
+          ` : ''}
+          <path d="M142 237H278L266 307Q265 316 254 316H166Q155 316 154 307Z" fill="#f2b260"/>
+          <path d="M142 237H176V316H166Q155 316 154 307Z" fill="#e99a42"/>
+          <rect x="132" y="230" width="156" height="18" rx="3" fill="#f4b562"/>
+          <rect x="132" y="230" width="44" height="18" rx="3" fill="#e99a42"/>
+          ${s >= 5 ? `
+            <path d="M108 108v16m-8 -8h16" stroke="#e7b538" stroke-width="3" stroke-linecap="round"/>
+            <path d="M316 132v16m-8 -8h16" stroke="#e7b538" stroke-width="3" stroke-linecap="round"/>
+          ` : ''}
+        </svg>
+      `;
+    }
+
+    function renderBottomTabs(activeTab) {
+      const tabs = [
+        { id: 'garden',  step: 9,  label: 'Garden',  ico: 'garden' },
+        { id: 'today',   step: 7,  label: 'Today',   ico: 'spark' },
+        { id: 'growth',  step: 10, label: 'Growth',  ico: 'calendar' },
+        { id: 'profile', step: 11, label: 'Profile', ico: 'user' },
+      ];
+      return `
+        <nav class="px-3 py-2 flex items-center justify-around shrink-0" style="background:#ffffff; border-top:1px solid #e3e9de;">
+          ${tabs.map(t => {
+            const on = t.id === activeTab;
+            return `
+              <button data-goto="${t.step}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition-all"
+                style="color:${on ? '#256849' : '#53655b'}; background:${on ? '#e6efe2' : 'transparent'};">
+                ${icon(t.ico, 18)}
+                <span class="text-xs font-bold">${t.label}</span>
+              </button>
+            `;
+          }).join('')}
+        </nav>
+      `;
+    }
+
+    function renderOnboardingProgress(stepNum) {
+      return `
+        <div class="px-5 pt-2 pb-1 flex items-center justify-between gap-3">
+          <div class="flex gap-1.5 flex-1">
+            ${[1,2,3,4,5].map(i => `
+              <div class="h-1.5 flex-1 rounded-full transition-all" style="background:${i <= stepNum ? '#256849' : '#e3e9de'};"></div>
+            `).join('')}
+          </div>
+          <button data-action="skipOnboarding" class="text-xs font-semibold px-1" style="color:#53655b;">Skip</button>
+        </div>
+      `;
+    }
+
+    function runAutoFlowStep() {
+      if (!state.autoRunning) return;
+      if (state.reps >= 5) {
+        state.autoRunning = false;
+        state.autoPhase = 'done';
+        render();
+        const tDone = setTimeout(() => {
+          openBloomCelebration();
+        }, 900);
+        autoTimers.push(tDone);
+        return;
+      }
+      // 1. Calm Kokoro AI Voice speaks (BGM ducks)
+      state.autoPhase = 'ai_voice';
+      render();
+      const t1 = setTimeout(() => {
+        if (!state.autoRunning) return;
+        // 2. Quiet breathing pause (repeat in mind; BGM gently swells)
+        state.autoPhase = 'repeat';
+        render();
+        const t2 = setTimeout(() => {
+          if (!state.autoRunning) return;
+          // 3. Soft velvet chime + auto count + pot growth
+          state.reps = Math.min(5, state.reps + 1);
+          state.autoPhase = 'chime';
+          playVelvetChime(state.reps);
+          render();
+          const t3 = setTimeout(() => {
+            if (!state.autoRunning) return;
+            runAutoFlowStep();
+          }, 950);
+          autoTimers.push(t3);
+        }, 1600);
+        autoTimers.push(t2);
+      }, 1700);
+      autoTimers.push(t1);
+    }
+
+    function startAutoFlow() {
+      if (!state.seenAutoTip && state.reps === 0) {
+        state.sheet = 'firstTip';
+        render();
+        return;
+      }
+      if (state.reps >= 5) state.reps = 0;
+      state.autoRunning = true;
+      if (state.coachIntro && state.reps === 0) {
+        state.autoPhase = 'coach';
+        render();
+        const t0 = setTimeout(() => {
+          if (!state.autoRunning) return;
+          runAutoFlowStep();
+        }, 1400);
+        autoTimers.push(t0);
+      } else {
+        runAutoFlowStep();
+      }
+    }
+
+    function renderScreen() {
+      const step = STEPS[state.stepIdx].id;
+      const quote = currentQuote();
+      const displayName = (state.name || '').trim() || 'friend';
+
+      if (step === 'splash') {
+        return `
+          <div class="flex-1 flex flex-col items-center justify-between px-7 py-9 text-center">
+            <div class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[1.8px]" style="color:#256849;">
+              ${icon('garden', 16)} <span>Seed of Affirmation</span>
+            </div>
+            <div class="space-y-4">
+              ${renderPotSvg(5, 195)}
+              <h2 class="text-3xl font-extrabold tracking-tight leading-tight" style="color:#20372e;">Good things<br/>grow within.</h2>
+              <p class="text-sm leading-relaxed max-w-[260px] mx-auto" style="color:#53655b;">One calm affirmation. Five gentle moments. A living 30-plant garden grown day by day.</p>
+            </div>
+            <div class="w-full space-y-2.5">
+              <button data-action="next" class="soa-btn-blue w-full py-3.5 rounded-[14px] text-sm font-bold">Get started</button>
+              <div class="text-xs" style="color:#53655b;">First garden is free · No account required</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (step === 'q1_name') {
+        return `
+          ${renderOnboardingProgress(1)}
+          <div class="flex-1 flex flex-col justify-between px-6 py-4">
+            <div class="pt-1">${renderPotSvg(0, 168)}</div>
+            <div class="soa-card rounded-[24px] p-5 space-y-4 shadow-sm">
+              <div class="space-y-1">
+                <div class="text-xs font-extrabold uppercase tracking-[1.6px]" style="color:#256849;">Question 1 of 5</div>
+                <h2 class="text-xl font-extrabold tracking-tight" style="color:#20372e;">What should we call you?</h2>
+                <p class="text-xs" style="color:#53655b;">Used softly in greetings &amp; reminders. Stored only on your device.</p>
+              </div>
+              <input id="nameInput" type="text" maxlength="24" value="${state.name.replace(/"/g,'&quot;')}" placeholder="Your first name (optional)"
+                class="w-full px-4 py-3 rounded-xl text-sm font-medium outline-none"
+                style="background:#f7f8f2; border:1.5px solid #e3e9de; color:#20372e;" />
+              <button data-action="next" class="soa-btn-blue w-full py-3.5 rounded-[13px] text-sm font-bold">Continue</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (step === 'q2_intent') {
+        return `
+          ${renderOnboardingProgress(2)}
+          <div class="flex-1 flex flex-col justify-between px-6 py-4">
+            <div class="space-y-1.5 pt-2">
+              <div class="text-xs font-extrabold uppercase tracking-[1.6px]" style="color:#256849;">Question 2 of 5</div>
+              <h2 class="text-2xl font-extrabold tracking-tight leading-snug" style="color:#20372e;">What would you like to nurture, ${displayName}?</h2>
+              <p class="text-xs" style="color:#53655b;">Each has calm Kokoro AI voice recordings built in.</p>
+            </div>
+            <div class="space-y-2.5 my-auto">
+              ${INTENTIONS.map(item => `
+                <button data-select-intention="${item}" class="w-full px-4 py-3.5 rounded-[15px] flex items-center justify-between text-left ${state.intention === item ? 'soa-pill-active' : 'soa-pill-idle'}">
+                  <span class="text-sm font-bold">${item}</span>
+                  <span class="w-5 h-5 rounded-full flex items-center justify-center" style="background:${state.intention === item ? '#256849' : 'transparent'}; color:#fff; border:1.5px solid ${state.intention === item ? '#256849' : '#cbd5c0'};">${state.intention === item ? icon('check', 12) : ''}</span>
+                </button>
+              `).join('')}
+            </div>
+            <button data-action="next" class="soa-btn-blue w-full py-3.5 rounded-[13px] text-sm font-bold">Continue</button>
+          </div>
+        `;
+      }
+
+      if (step === 'q3_tone') {
+        return `
+          ${renderOnboardingProgress(3)}
+          <div class="flex-1 flex flex-col justify-between px-6 py-4">
+            <div class="space-y-1.5 pt-2">
+              <div class="text-xs font-extrabold uppercase tracking-[1.6px]" style="color:#256849;">Question 3 of 5</div>
+              <h2 class="text-2xl font-extrabold tracking-tight leading-snug" style="color:#20372e;">What tone feels best to you?</h2>
+              <p class="text-xs" style="color:#53655b;">Prioritizes matching ${state.intention.toLowerCase()} affirmations.</p>
+            </div>
+            <div class="space-y-2">
+              ${TONES.map(t => `
+                <button data-select-tone="${t.id}" class="w-full px-4 py-3 rounded-[15px] text-left ${state.tone === t.id ? 'soa-pill-active' : 'soa-pill-idle'}">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold">${t.title}</span>
+                    <span style="color:#256849;">${state.tone === t.id ? icon('check', 15) : ''}</span>
+                  </div>
+                  <div class="text-xs mt-0.5" style="color:#53655b;">${t.desc}</div>
+                </button>
+              `).join('')}
+            </div>
+            <div class="soa-card rounded-2xl px-4 py-3 text-center">
+              <div class="text-xs font-semibold flex items-center justify-center gap-1" style="color:#256849;">${icon('sound', 13)} <span>Calm AI voice preview</span></div>
+              <div class="text-sm font-bold mt-0.5" style="color:#20372e;">“${quote}”</div>
+            </div>
+            <button data-action="next" class="soa-btn-blue w-full py-3.5 rounded-[13px] text-sm font-bold">Continue</button>
+          </div>
+        `;
+      }
+
+      if (step === 'q4_mode') {
+        return `
+          ${renderOnboardingProgress(4)}
+          <div class="flex-1 flex flex-col justify-between px-6 py-4">
+            <div class="space-y-1.5 pt-2">
+              <div class="text-xs font-extrabold uppercase tracking-[1.6px]" style="color:#256849;">Question 4 of 5</div>
+              <h2 class="text-2xl font-extrabold tracking-tight leading-snug" style="color:#20372e;">How do you prefer to practice?</h2>
+              <p class="text-xs" style="color:#53655b;">Switch freely between both modes anytime.</p>
+            </div>
+            <div class="space-y-3 my-auto">
+              <button data-select-mode="auto" class="w-full p-4 rounded-[18px] text-left space-y-1.5 ${state.mode === 'auto' ? 'soa-pill-active' : 'soa-pill-idle'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-extrabold flex items-center gap-2" style="color:#20372e;">${icon('headphones', 17)} Auto · Listen</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full" style="background:#256849; color:#fff;">Hands-free</span>
+                </div>
+                <p class="text-xs leading-relaxed" style="color:#53655b;">Calm Kokoro AI voice + soft ambient music (auto-ducked) reads the line, pauses while you repeat in mind, and plays a soft velvet chime to count 1→5 automatically.</p>
+              </button>
+              <button data-select-mode="touch" class="w-full p-4 rounded-[18px] text-left space-y-1.5 ${state.mode === 'touch' ? 'soa-pill-active' : 'soa-pill-idle'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-extrabold flex items-center gap-2" style="color:#20372e;">${icon('touch', 17)} Touch to Count</span>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background:#e3e9de; color:#20372e;">Own pace</span>
+                </div>
+                <p class="text-xs leading-relaxed" style="color:#53655b;">Read quietly or speak aloud at your own rhythm, tapping once after each repetition to grow your flower 1→5.</p>
+              </button>
+            </div>
+            <button data-action="next" class="soa-btn-blue w-full py-3.5 rounded-[13px] text-sm font-bold">Continue</button>
+          </div>
+        `;
+      }
+
+      if (step === 'q5_remind') {
+        return `
+          ${renderOnboardingProgress(5)}
+          <div class="flex-1 flex flex-col justify-between px-6 py-4">
+            <div class="space-y-1.5 pt-1">
+              <div class="text-xs font-extrabold uppercase tracking-[1.6px]" style="color:#256849;">Question 5 of 5</div>
+              <h2 class="text-2xl font-extrabold tracking-tight leading-snug" style="color:#20372e;">One calm daily nudge?</h2>
+              <p class="text-xs" style="color:#53655b;">Preview of your gentle Lock Screen reminder — zero spam, zero guilt.</p>
+            </div>
+
+            <div class="rounded-[24px] p-4 space-y-3" style="background:linear-gradient(160deg,#20372e 0%, #2d5542 100%); color:#fff;">
+              <div class="text-center space-y-0.5">
+                <div class="text-xs opacity-75">Tuesday, 8 December</div>
+                <div class="text-3xl font-bold tracking-tight">${formatTime12(state.reminderTime).replace(/ AM| PM/,'')}</div>
+              </div>
+              <div class="rounded-2xl p-3.5 space-y-1" style="background:rgba(247,248,242,0.96); color:#20372e;">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold flex items-center gap-1.5" style="color:#256849;">${icon('garden', 14)} <span style="color:#20372e;">Seed of Affirmation</span></span>
+                  <span style="color:#53655b;">now</span>
+                </div>
+                <div class="text-xs font-semibold" style="color:#256849;">Good morning, ${displayName} · 1 min</div>
+                <div class="text-xs leading-snug" style="color:#20372e;">“${quote}”</div>
+              </div>
+            </div>
+
+            <div class="soa-card rounded-2xl p-3.5 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:#e6efe2; color:#256849;">${icon('bell', 17)}</span>
+                <div>
+                  <div class="text-xs font-semibold" style="color:#53655b;">Daily reminder</div>
+                  <div class="text-sm font-extrabold" style="color:#20372e;">${formatTime12(state.reminderTime)}</div>
+                </div>
+              </div>
+              <input id="timeInput" type="time" value="${state.reminderTime}" class="px-3 py-2 rounded-xl text-xs font-bold" style="background:#f7f8f2; border:1.5px solid #e3e9de; color:#20372e;"/>
+            </div>
+
+            <div class="space-y-1.5">
+              <button data-action="next" class="soa-btn-blue w-full py-3.5 rounded-[13px] text-sm font-bold">Allow &amp; Continue</button>
+              <button data-action="next" class="w-full py-2 text-xs font-semibold" style="color:#53655b;">Maybe later</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (step === 'ready') {
+        return `
+          <div class="flex-1 flex flex-col justify-between px-6 py-6">
+            <div class="text-center space-y-1.5 pt-2">
+              <div class="text-xs font-extrabold uppercase tracking-[1.8px]" style="color:#256849;">Your Seed Is Ready</div>
+              <h2 class="text-2xl font-extrabold tracking-tight" style="color:#20372e;">Welcome, ${displayName}.</h2>
+            </div>
+
+            <div class="soa-card rounded-[24px] p-5 space-y-3.5 shadow-sm">
+              <div class="flex items-center justify-between pb-3" style="border-bottom:1px solid #e3e9de;">
+                <span class="text-xs font-semibold" style="color:#53655b;">Focus &amp; Tone</span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:#e6efe2; color:#256849;">${state.intention} · ${state.tone}</span>
+              </div>
+              <div class="flex items-center justify-between pb-3" style="border-bottom:1px solid #e3e9de;">
+                <span class="text-xs font-semibold" style="color:#53655b;">Voice &amp; Ambience</span>
+                <span class="text-xs font-bold" style="color:#20372e;">Calm AI Voice · ${state.bgm}</span>
+              </div>
+              <div class="flex items-center justify-between pb-3" style="border-bottom:1px solid #e3e9de;">
+                <span class="text-xs font-semibold" style="color:#53655b;">Ritual Mode</span>
+                <span class="text-xs font-bold" style="color:#20372e;">${state.mode === 'auto' ? 'Auto · Listen (soft chimes)' : 'Touch to Count (1→5)'}</span>
+              </div>
+              <div class="rounded-2xl p-3.5 text-center" style="background:#f7f8f2;">
+                <div class="text-xs font-semibold" style="color:#53655b;">Today’s first seed</div>
+                <div class="text-sm font-extrabold mt-1 leading-snug" style="color:#20372e;">“${quote}”</div>
+              </div>
+            </div>
+
+            <div class="space-y-2 text-center">
+              <button data-action="enterRitual" class="soa-btn-blue w-full py-3.5 rounded-[14px] text-sm font-bold">Plant my first seed</button>
+              <div class="text-xs" style="color:#53655b;">Takes ~1 minute · 30 free garden spaces</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (step === 'ritual_auto' || step === 'ritual_tap') {
+        const isAuto = state.mode === 'auto';
+        const phasePill = !state.autoRunning
+          ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold" style="color:#53655b;">${icon('sound', 13)} Calm AI voice · ${state.bgm}</span>`
+          : state.autoPhase === 'coach'
+            ? `<span class="inline-flex items-center gap-2 text-xs font-bold" style="color:#256849;"><span class="soa-wave flex items-center gap-0.5"><i></i><i></i><i></i><i></i></span> Coach intro · gently close eyes</span>`
+            : state.autoPhase === 'ai_voice'
+              ? `<span class="inline-flex items-center gap-2 text-xs font-bold" style="color:#2058e8;"><span class="soa-wave flex items-center gap-0.5"><i></i><i></i><i></i><i></i></span> Calm AI voice · BGM softly ducked</span>`
+              : state.autoPhase === 'repeat'
+                ? `<span class="inline-flex items-center gap-1.5 text-xs font-bold" style="color:#256849;">${icon('spark', 13)} Repeat gently in your mind…</span>`
+                : state.autoPhase === 'chime'
+                  ? `<span class="inline-flex items-center gap-1.5 text-xs font-bold" style="color:#256849;">${icon('bell', 13)} Soft chime · ${state.reps} / 5 counted</span>`
+                  : `<span class="inline-flex items-center gap-1.5 text-xs font-bold" style="color:#256849;">${icon('spark', 13)} Bloomed · ready to plant</span>`;
+
+        return `
+          <!-- ROW 1: Whisper-Quiet Top Bar (Theme SVG Icons Only) -->
+          <div class="px-4 pt-2.5 pb-1 flex items-center justify-between gap-2 shrink-0">
+            <button data-open-sheet="intention" class="px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5" style="background:#ffffff; border:1px solid #e3e9de; color:#256849;">
+              ${icon('garden', 14)}<span>${state.intention}</span>${icon('chevron', 13)}
+            </button>
+
+            <div class="flex items-center gap-1.5 flex-1 max-w-[106px]">
+              ${[1,2,3,4,5].map(i => `
+                <div class="h-1.5 flex-1 rounded-full transition-all" style="background:${i <= state.reps ? '#256849' : '#e3e9de'};"></div>
+              `).join('')}
+            </div>
+
+            <button data-open-sheet="tune" aria-label="Sound, music and custom affirmations" class="w-9 h-9 rounded-full flex items-center justify-center" style="background:#ffffff; border:1px solid #e3e9de; color:#20372e;">
+              ${icon('sliders', 17)}
+            </button>
+          </div>
+
+          <!-- ROW 2 & 3: Zero-Scroll Center Hero -->
+          <div class="flex-1 flex flex-col items-center justify-center px-6 text-center min-h-0">
+            <div class="w-full">${renderPotSvg(state.reps, 168)}</div>
+
+            <div class="mt-1.5 space-y-1.5 max-w-[300px]">
+              <div class="h-5 flex items-center justify-center">${phasePill}</div>
+              <p class="text-[20px] font-extrabold tracking-tight leading-snug" style="color:#20372e;">“${quote}”</p>
+              ${state.reps === 0 && !state.autoRunning ? `
+                <button data-action="swapQuote" class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-lg" style="color:#256849;">
+                  ${icon('refresh', 12)} <span>Try another line</span>
+                </button>
+              ` : '<div class="h-5"></div>'}
+            </div>
+
+            <!-- 5 Progress Dots -->
+            <div class="flex items-center justify-center gap-2.5 mt-2.5">
+              ${[1,2,3,4,5].map(i => {
+                const done = i <= state.reps;
+                const active = i === state.reps + 1 && state.autoRunning;
+                const justDone = i === state.reps && state.autoPhase === 'chime';
+                return `
+                  <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-all ${active ? 'soa-breath-dot' : ''} ${justDone ? 'soa-pop' : ''}"
+                    style="background:${done ? '#256849' : '#ffffff'}; color:${done ? '#ffffff' : active ? '#256849' : '#53655b'}; border:1.5px solid ${done || active ? '#256849' : '#e3e9de'};">
+                    ${done ? icon('check', 14) : i}
+                  </span>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- ROW 4: Minimal Bottom Action Dock -->
+          <div class="px-5 pb-3 pt-1 space-y-2.5 shrink-0">
+            <div class="p-1 rounded-2xl grid grid-cols-2 gap-1" style="background:#e6efe2;">
+              <button data-switch-mode="auto" class="py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all"
+                style="background:${isAuto ? '#ffffff' : 'transparent'}; color:${isAuto ? '#20372e' : '#53655b'}; box-shadow:${isAuto ? '0 1px 3px rgba(32,55,46,0.1)' : 'none'};">
+                ${icon('headphones', 14)} <span>Auto · Listen</span>
+              </button>
+              <button data-switch-mode="touch" class="py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all"
+                style="background:${!isAuto ? '#ffffff' : 'transparent'}; color:${!isAuto ? '#20372e' : '#53655b'}; box-shadow:${!isAuto ? '0 1px 3px rgba(32,55,46,0.1)' : 'none'};">
+                ${icon('touch', 14)} <span>Touch Count</span>
+              </button>
+            </div>
+
+            ${isAuto ? `
+              ${state.autoRunning ? `
+                <button data-action="pauseAuto" class="soa-btn-outline w-full py-3 rounded-[14px] text-sm font-bold inline-flex items-center justify-center gap-2">
+                  ${icon('pause', 14)} <span>Pause Auto-Flow</span>
+                </button>
+              ` : `
+                <button data-action="startAuto" class="soa-btn-blue w-full py-3 rounded-[14px] text-sm font-bold inline-flex items-center justify-center gap-2">
+                  ${icon('play', 14)} <span>${state.reps > 0 && state.reps < 5 ? `Resume Auto-Flow (${state.reps}/5)` : 'Start Auto-Flow'}</span>
+                </button>
+              `}
+            ` : `
+              <div class="flex gap-2">
+                <button data-action="tapCount" class="soa-btn-green flex-1 py-3 rounded-[14px] text-sm font-bold">
+                  ${state.reps >= 5 ? 'Bloom & Plant' : `Tap to count · ${state.reps} / 5`}
+                </button>
+                <button data-action="hearOnce" title="Hear calm AI voice once" class="soa-btn-outline w-12 rounded-[14px] flex items-center justify-center" style="color:#256849;">
+                  ${icon('sound', 18)}
+                </button>
+              </div>
+            `}
+
+            <div class="text-center text-xs transition-opacity duration-300 flex items-center justify-center gap-3" style="color:#53655b; opacity:${state.autoRunning ? '0' : '0.9'};">
+              ${isAuto
+                ? `<span class="inline-flex items-center gap-1">${icon('headphones', 12)} Headphones</span><span class="inline-flex items-center gap-1">${icon('moon', 12)} DND</span><span class="inline-flex items-center gap-1">${icon('bell', 12)} Soft chime</span>`
+                : `<span>Read quietly or aloud · Tap once per repetition</span>`}
+            </div>
+          </div>
+
+          ${renderBottomTabs('today')}
+        `;
+      }
+
+      if (step === 'garden_tab') {
+        const bgSky = state.nightGarden
+          ? 'linear-gradient(180deg,#182b3a 0%,#264556 58%,#224034 58%,#1a3329 100%)'
+          : 'linear-gradient(180deg,#dceefc 0%,#f0f7fe 58%,#a9d68e 58%,#7cb868 100%)';
+        return `
+          <div class="px-5 pt-3 pb-2 flex items-center justify-between shrink-0">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-[1.5px]" style="color:#256849;">Garden 01</div>
+              <h2 class="text-lg font-extrabold tracking-tight">Your Living Garden</h2>
+            </div>
+            <button data-action="toggleNight" class="px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5" style="background:#ffffff; border:1px solid #e3e9de; color:#20372e;">
+              ${icon(state.nightGarden ? 'sun' : 'moon', 14)} <span>${state.nightGarden ? 'Day' : 'Night'}</span>
+            </button>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-between px-5 pb-3 min-h-0">
+            <!-- Living Landscape Card (Distinct from 30-slot grid!) -->
+            <div class="rounded-[22px] p-4 flex-1 flex flex-col justify-between relative overflow-hidden" style="background:${bgSky}; border:1px solid #d7e4d0;">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background:rgba(255,255,255,0.88); color:#256849;">14 / 30 flowers blooming</span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1" style="background:rgba(255,255,255,0.88); color:#2058e8;">${icon('drop', 12)} Water</span>
+              </div>
+
+              <!-- Natural scattered earned flowers -->
+              <svg viewBox="0 0 320 175" class="w-full h-[175px]" aria-label="Living garden landscape with naturally placed flowers">
+                <ellipse cx="160" cy="145" rx="170" ry="44" fill="${state.nightGarden ? '#1d3a2d' : '#8bc774'}" opacity="0.7"/>
+                <circle cx="270" cy="30" r="18" fill="${state.nightGarden ? '#f5eed0' : '#ffda59'}"/>
+                <!-- Stylized fence (8-20 stage) -->
+                <g stroke="${state.nightGarden ? '#4b6659' : '#ffffff'}" stroke-width="3" opacity="0.65">
+                  <path d="M22 92h115M22 104h115M36 84v28M68 84v28M100 84v28M132 84v28"/>
+                </g>
+                <!-- Earned flowers at stable organic coordinates -->
+                ${[[55,128,'#f13d70'],[102,138,'#ffda59'],[154,122,'#2058e8'],[208,136,'#f13d70'],[262,126,'#ff8a5b'],[128,154,'#f13d70'],[234,152,'#ffda59']].map(([x,y,c]) => `
+                  <g transform="translate(${x} ${y})">
+                    <path d="M0 0v-22" stroke="#256849" stroke-width="3" stroke-linecap="round"/>
+                    <circle cy="-25" r="7.5" fill="${c}"/>
+                    <circle cy="-25" r="3.2" fill="#ffda59"/>
+                  </g>
+                `).join('')}
+              </svg>
+
+              <div class="text-xs font-semibold text-center py-1 px-3 rounded-full mx-auto" style="background:rgba(255,255,255,0.88); color:#20372e;">
+                Tap any flower to revisit its day &amp; affirmation
+              </div>
+            </div>
+
+            <!-- Calm Garden Switcher & $1 Expand Row -->
+            <div class="soa-card rounded-2xl p-3 mt-3 flex items-center justify-between gap-2">
+              <div class="text-xs">
+                <b class="block" style="color:#20372e;">Need more room later?</b>
+                <span style="color:#53655b;">Garden 01 is free forever · +30 plot is $1</span>
+              </div>
+              <button data-goto="11" class="px-3 py-2 rounded-xl text-xs font-bold shrink-0" style="background:#e6efe2; color:#256849;">Expand · $1</button>
+            </div>
+          </div>
+
+          ${renderBottomTabs('garden')}
+        `;
+      }
+
+      if (step === 'growth_tab') {
+        const filledSlots = 14;
+        return `
+          <div class="px-5 pt-3 pb-2 flex items-center justify-between shrink-0">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-[1.5px]" style="color:#256849;">My Growth</div>
+              <h2 class="text-lg font-extrabold tracking-tight">Calendar &amp; 30-Slot Collection</h2>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background:#e6efe2; color:#256849;">5-day streak</span>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-start px-5 pb-3 gap-2.5 min-h-0">
+            <!-- Dated Monthly Calendar (Separate from 30-slot plant index!) -->
+            <div class="soa-card rounded-2xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span class="inline-flex items-center gap-1.5" style="color:#20372e;">${icon('calendar', 14)} December 2026</span>
+                <span style="color:#53655b;">6 completed days</span>
+              </div>
+              <div class="grid grid-cols-7 gap-1 text-center text-xs" style="color:#53655b;">
+                <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                ${Array.from({length:14}, (_,i) => {
+                  const day = i + 1;
+                  const done = [1,2,4,5,6,7,8].includes(day);
+                  const today = day === 8;
+                  return `<span class="h-7 rounded-full flex items-center justify-center text-xs font-bold"
+                    style="background:${done ? '#256849' : '#f7f8f2'}; color:${done ? '#ffffff' : '#53655b'}; border:${today ? '2px solid #2058e8' : '1px solid transparent'};">${day}</span>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Separate 30-Slot Collection Tracker -->
+            <div class="soa-card rounded-2xl p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs">
+                <b style="color:#20372e;">Garden 01 · 30-Slot Tracker</b>
+                <span class="font-bold" style="color:#256849;">${filledSlots} / 30 spaces</span>
+              </div>
+              <div class="grid grid-cols-6 gap-1.5">
+                ${Array.from({length:30}, (_,i) => {
+                  const has = i < filledSlots;
+                  return `<div class="h-7 rounded-lg flex items-center justify-center"
+                    style="background:${has ? '#e6efe2' : '#f7f8f2'}; color:${has ? '#256849' : '#cbd5c0'}; border:1px solid ${has ? '#b7d4be' : '#e3e9de'};">
+                    ${has ? icon('garden', 13) : `<span class="text-xs">${i+1}</span>`}
+                  </div>`;
+                }).join('')}
+              </div>
+              <div class="text-xs" style="color:#53655b;">Calendar days stay separate from garden slots. Missing a day never deletes earned plants.</div>
+            </div>
+          </div>
+
+          ${renderBottomTabs('growth')}
+        `;
+      }
+
+      if (step === 'profile_tab') {
+        return `
+          <div class="px-5 pt-3 pb-2 flex items-center justify-between shrink-0">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-[1.5px]" style="color:#256849;">Profile &amp; Extras</div>
+              <h2 class="text-lg font-extrabold tracking-tight">Hi, ${displayName}</h2>
+            </div>
+            <button data-open-sheet="bloomCard" class="px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1" style="background:#e6efe2; color:#256849;">
+              ${icon('share', 13)} <span>Bloom Card</span>
+            </button>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-start px-5 pb-3 gap-2.5 min-h-0">
+            <!-- $2 Custom Affirmations Card -->
+            <div class="soa-card rounded-2xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-extrabold inline-flex items-center gap-2" style="color:#20372e;">${icon('pen', 16)} Custom Affirmations</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold" style="background:#edf2ff; color:#2058e8;">$2 once</span>
+              </div>
+              <p class="text-xs leading-relaxed" style="color:#53655b;">Write your own personal affirmations and practice them anytime in Auto-Flow or Touch mode.</p>
+            </div>
+
+            <!-- $1 Garden Expansion Card -->
+            <div class="soa-card rounded-2xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-extrabold inline-flex items-center gap-2" style="color:#20372e;">${icon('plus', 16)} Expand Living Garden</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold" style="background:#e6efe2; color:#256849;">$1 / +30 spaces</span>
+              </div>
+              <p class="text-xs leading-relaxed" style="color:#53655b;">Keep Garden 01 forever and add 30 fresh spaces whenever you're ready. Core practice stays free even when full.</p>
+            </div>
+
+            <!-- Clean Settings List -->
+            <div class="soa-card rounded-2xl divide-y" style="border-color:#e3e9de;">
+              <div class="px-4 py-3 flex items-center justify-between text-xs font-bold">
+                <span class="inline-flex items-center gap-2">${icon('bell', 15)} Daily Reminder</span>
+                <span style="color:#256849;">${formatTime12(state.reminderTime)}</span>
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between text-xs font-bold">
+                <span class="inline-flex items-center gap-2">${icon('sound', 15)} Calm AI Voice &amp; BGM</span>
+                <span style="color:#256849;">${state.bgm}</span>
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between text-xs font-bold">
+                <span class="inline-flex items-center gap-2">${icon('user', 15)} Restore Purchases · Privacy · Export</span>
+                <span style="color:#53655b;">Manage</span>
+              </div>
+            </div>
+          </div>
+
+          ${renderBottomTabs('profile')}
+        `;
+      }
+      return '';
+    }
+
+    function renderSheet() {
+      const mount = document.getElementById('sheetMount');
+      if (!state.sheet) {
+        mount.classList.add('hidden');
+        mount.innerHTML = '';
+        return;
+      }
+      mount.classList.remove('hidden');
+      mount.style.justifyContent = 'flex-end';
+      mount.style.padding = '0';
+
+      if (state.sheet === 'firstTip') {
+        mount.innerHTML = `
+          <div class="soa-sheet rounded-t-[28px] p-6 space-y-4" style="background:#ffffff; color:#20372e;">
+            <div class="w-10 h-1 rounded-full mx-auto" style="background:#e3e9de;"></div>
+            <div class="text-center space-y-1">
+              <div class="text-xs font-extrabold uppercase tracking-[1.6px]" style="color:#256849;">1 Quiet Minute</div>
+              <h3 class="text-lg font-extrabold">Before your first Auto-Flow</h3>
+            </div>
+            <div class="space-y-2.5">
+              <div class="flex items-center gap-3 p-3 rounded-2xl" style="background:#f7f8f2;">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:#e6efe2; color:#256849;">${icon('headphones', 18)}</span>
+                <div class="text-xs"><b class="block text-sm">Wear headphones</b><span style="color:#53655b;">For calm Kokoro AI voice, ambient BGM &amp; soft chimes.</span></div>
+              </div>
+              <div class="flex items-center gap-3 p-3 rounded-2xl" style="background:#f7f8f2;">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:#e6efe2; color:#256849;">${icon('moon', 18)}</span>
+                <div class="text-xs"><b class="block text-sm">Silence notifications</b><span style="color:#53655b;">Turn on Do Not Disturb for one peaceful minute.</span></div>
+              </div>
+            </div>
+            <button data-action="confirmFirstTip" class="soa-btn-blue w-full py-3.5 rounded-[14px] text-sm font-bold">Begin Auto-Flow</button>
+            <div class="text-center text-xs" style="color:#53655b;">Shown once · Future sessions start immediately</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.sheet === 'tune') {
+        mount.innerHTML = `
+          <div class="soa-sheet rounded-t-[28px] p-5 space-y-3.5" style="background:#ffffff; color:#20372e;">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold">Sound, Music &amp; Custom Words</h3>
+              <button data-close-sheet aria-label="Close" class="w-8 h-8 rounded-full flex items-center justify-center transition-colors" style="background:#f1f5ee; border:1px solid #e3e9de; color:#53655b;">${icon('close', 15)}</button>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold" style="color:#53655b;">Ambient Music (auto-ducks behind AI voice)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${BGM_TRACKS.map(b => `
+                  <button data-set-bgm="${b}" class="px-2.5 py-1.5 rounded-full text-xs font-bold ${state.bgm === b ? 'soa-pill-active' : 'soa-pill-idle'}">${b}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold" style="color:#53655b;">Auto-Flow mental-repeat pause</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[3,4,6].map(sec => `
+                  <button data-set-pause="${sec}" class="py-2 rounded-xl text-xs font-bold ${state.pauseSec === sec ? 'soa-pill-active' : 'soa-pill-idle'}">${sec}s ${sec===3?'Quick':sec===4?'Calm':'Slow'}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2" style="border-top:1px solid #e3e9de;">
+              <span class="text-xs font-bold">Calm AI Coach Intro (eyes closed)</span>
+              <button data-action="toggleCoach" class="px-3 py-1 rounded-full text-xs font-bold" style="background:${state.coachIntro ? '#256849' : '#e3e9de'}; color:${state.coachIntro ? '#fff' : '#20372e'};">${state.coachIntro ? 'On' : 'Off'}</button>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">Voice, Music &amp; Velvet Chimes</span>
+              <button data-action="toggleSound" class="px-3 py-1 rounded-full text-xs font-bold" style="background:${state.soundOn ? '#256849' : '#e3e9de'}; color:${state.soundOn ? '#fff' : '#20372e'};">${state.soundOn ? 'On' : 'Muted'}</button>
+            </div>
+            <button data-goto="11" class="w-full p-3 rounded-2xl flex items-center justify-between text-xs font-bold" style="background:#edf2ff; color:#2058e8;">
+              <span class="inline-flex items-center gap-2">${icon('pen', 14)} Custom Affirmations</span>
+              <span>$2 once →</span>
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.sheet === 'intention') {
+        mount.innerHTML = `
+          <div class="soa-sheet rounded-t-[28px] p-5 space-y-3" style="background:#ffffff; color:#20372e;">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold">Today’s Intention &amp; Tone</h3>
+              <button data-close-sheet aria-label="Close" class="w-8 h-8 rounded-full flex items-center justify-center transition-colors" style="background:#f1f5ee; border:1px solid #e3e9de; color:#53655b;">${icon('close', 15)}</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${INTENTIONS.map(i => `
+                <button data-sheet-intent="${i}" class="px-3 py-2 rounded-full text-xs font-bold ${state.intention === i ? 'soa-pill-active' : 'soa-pill-idle'}">${i}</button>
+              `).join('')}
+            </div>
+            <div class="text-xs font-bold pt-1" style="color:#53655b;">Tone</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${TONES.map(t => `
+                <button data-sheet-tone="${t.id}" class="px-3 py-2 rounded-xl text-xs font-bold ${state.tone === t.id ? 'soa-pill-active' : 'soa-pill-idle'}">${t.id}</button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.sheet === 'bloomCard') {
+        const displayName = (state.name || '').trim() || 'friend';
+        mount.style.justifyContent = 'center';
+        mount.style.padding = '20px';
+        mount.innerHTML = `
+          <div class="soa-sheet relative rounded-[28px] p-5 space-y-4 text-center shadow-2xl" style="background:#ffffff; color:#20372e; border:1px solid #dfe7da;">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-[1.5px] inline-flex items-center gap-1.5" style="color:#256849;">
+                <span class="soa-twinkle" style="color:#e7b538;">${icon('spark', 14)}</span> Planted in Garden 01
+              </span>
+              <button data-close-sheet aria-label="Close" class="w-8 h-8 rounded-full flex items-center justify-center transition-colors" style="background:#f1f5ee; border:1px solid #e3e9de; color:#53655b;">${icon('close', 15)}</button>
+            </div>
+            <div class="relative overflow-hidden rounded-[22px] p-4 space-y-2" style="background:linear-gradient(180deg,#ffffff 0%,#eef5ea 100%); border:1.5px solid #d7e4d0;">
+              <div class="soa-shimmer-sweep"></div>
+              <div class="flex items-center justify-between text-xs font-bold" style="color:#256849;">
+                <span class="inline-flex items-center gap-1">${icon('garden', 13)} Seed of Affirmation</span>
+                <span>${state.intention}</span>
+              </div>
+              ${renderPotSvg(5, 138)}
+              <p class="text-sm font-extrabold leading-snug px-2">“${currentQuote()}”</p>
+              <div class="text-xs" style="color:#53655b;">Flower #15 of 30 · Grown by ${displayName}</div>
+            </div>
+            <div class="flex gap-2">
+              <button data-action="fakeShare" class="soa-btn-green flex-1 py-3 rounded-[13px] text-xs font-bold inline-flex items-center justify-center gap-1.5">${icon('share', 14)} Share card</button>
+              <button data-goto="9" class="soa-btn-outline flex-1 py-3 rounded-[13px] text-xs font-bold">Open Garden</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    const NOTES = {
+      splash:      { title: '1. Brand Splash (Zero Emojis · Custom Theme Icons)', goal: 'Warm botanical cream intro with our exact 1.7px leaf mark and Bauhaus pot.', wins: ['All system emojis removed — replaced with custom SVG icons matching Icons.tsx.', 'Returning users bypass onboarding and land directly on Today or Garden.'] },
+      q1_name:     { title: '2. Q1 — Name (Optional)', goal: 'Daylio-style split illustration + card.', wins: ['Fits comfortably above mobile keyboard.', 'Skip always available.'] },
+      q2_intent:   { title: '3. Q2 — Intention (Real 5 Kokoro-Voiced Sets)', goal: 'Uses our exact 5 intentions (Self-love, Confidence, Gratitude, Inner peace, Personal growth) so every single quote plays a real bundled calm Kokoro AI voice MP3.', wins: ['Zero degradation to robotic browser TTS.', 'Single-tap clean rows matching I am ergonomics in our warm palette.'] },
+      q3_tone:     { title: '4. Q3 — Tone Selector', goal: 'Prioritizes curated Kokoro-voiced affirmations matching the user’s preferred tone.', wins: ['4 authentic tones (Gentle, Warm, Direct, Bold) with live quote preview.', 'Also guides optional AI-refreshed phrasing.'] },
+      q4_mode:     { title: '5. Q4 — Auto · Listen vs. Touch to Count', goal: 'Introduces hands-free calm Kokoro AI voice + ambient BGM ducking + soft chimes vs. silent/own-pace tapping.', wins: ['Custom 1.7px headphones & touch icons.', 'Switchable anytime on the ritual screen.'] },
+      q5_remind:   { title: '6. Q5 — Calm Lock-Screen Notification Preview', goal: 'Shows how the daily gentle nudge looks on iOS/Android Lock Screen before OS permission.', wins: ['Uses our custom leaf icon and today’s tone-matched quote.', 'Zero countdown ads, zero guilt copy.'] },
+      ready:       { title: '7. Personalized Ready Card', goal: 'Confirms Focus + Tone, Calm AI Voice + Ambient BGM, and Ritual Mode before Day 1.', wins: ['Zero paywall before first bloom.', '30 free garden spaces highlighted calmly.'] },
+      ritual_auto: { title: '8. Minimal Single-Screen Ritual — Auto · Listen (Kokoro AI Voice + Velvet Chime)', goal: 'Zero vertical scrolling, full 4-tab bottom bar, and complete audio stack preserved.', wins: ['Press "Start Auto-Flow" to test the new softer velvet singing-bowl chime (lower octave, gentle 75ms attack, zero harshness).', 'Audio choreography: Optional Coach Intro → Calm Kokoro AI Voice (ambient BGM ducks softly) → quiet mental-repeat pause → velvet soft chime + automatic count 1→5 + pot growth SFX → Bloom Card!', 'Tap the top-right sliders icon to see all 5 BGM music tracks, Coach Intro toggle, Pause speed, and $2 Custom Affirmations.'] },
+      ritual_tap:  { title: '9. Minimal Single-Screen Ritual — Touch to Count', goal: 'Same ultra-calm zero-scroll canvas for silent or self-paced tapping.', wins: ['Optional speaker icon beside Tap to count plays the calm Kokoro AI voice once on demand.', 'Soft velvet chime + pot growth on every tap 1→5.'] },
+      garden_tab:  { title: '10. Living Garden Tab (100% Preserved)', goal: 'Immersive natural landscape kept completely separate from calendar & 30-slot grid.', wins: ['Includes Day/Night toggle, free Water action, scattered stable flower coordinates, and calm $1 Garden Expansion entry when ready for +30 spaces.', 'All garden ambient audio & bloom arpeggio preserved.'] },
+      growth_tab:  { title: '11. My Growth Tab — Calendar & 30-Slot Tracker (100% Preserved)', goal: 'Clean dated monthly calendar + separate 30-slot collection tracker + streak badge.', wins: ['Never confuses calendar day with plant slot index.', 'Missing days never delete earned plants.'] },
+      profile_tab: { title: '12. Profile Tab — $2 Custom Affirmations & $1 Garden Expansion', goal: 'Clean, zero-pressure home for both optional one-time upgrades + settings.', wins: ['$2 Custom Affirmations clearly positioned (and also 1 tap away inside the Ritual sliders sheet).', '$1 Garden Expansion (+30 spaces) preserved with Restore Purchases, Reminders, Sound/BGM, Privacy & Export.', 'Tap "Bloom Card" in the top right to preview the shareable milestone card.'] },
+    };
+
+    function goToStep(idx) {
+      clearAutoTimers();
+      state.sheet = null;
+      state.stepIdx = Math.max(0, Math.min(STEPS.length - 1, idx));
+      const id = STEPS[state.stepIdx].id;
+      if (id === 'ritual_auto') { state.mode = 'auto'; if (state.reps >= 5) state.reps = 0; }
+      if (id === 'ritual_tap')  { state.mode = 'touch'; if (state.reps >= 5) state.reps = 0; }
+      render();
+    }
+
+    function render() {
+      const step = STEPS[state.stepIdx];
+      document.getElementById('stepBadge').textContent = `${state.stepIdx + 1} / ${STEPS.length}`;
+      document.getElementById('prevBtn').disabled = state.stepIdx === 0;
+      document.getElementById('nextBtn').disabled = state.stepIdx === STEPS.length - 1;
+
+      document.getElementById('stepNav').innerHTML = STEPS.map((s, i) => `
+        <button data-goto="${i}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+          i === state.stepIdx
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'
+        }">${s.label}</button>
+      `).join('');
+
+      document.getElementById('screenMount').innerHTML = renderScreen();
+      renderSheet();
+
+      const n = NOTES[step.id];
+      document.getElementById('notesCard').innerHTML = `
+        <div class="space-y-1">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">${step.group}</div>
+          <h2 class="text-base font-bold text-[var(--foreground)]">${n.title}</h2>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${n.goal}</p>
+        </div>
+        <ul class="space-y-2 text-xs text-[var(--foreground)] list-disc pl-4">
+          ${n.wins.map(w => `<li class="leading-relaxed">${w}</li>`).join('')}
+        </ul>
+      `;
+
+      document.getElementById('stateSummary').innerHTML = `
+        <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">Focus · Tone</span><b>${state.intention} · ${state.tone}</b></div>
+        <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">AI Voice · BGM</span><b>Kokoro · ${state.bgm}</b></div>
+        <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">Mode · Reps</span><b>${state.mode === 'auto' ? 'Auto · Listen' : 'Touch'} · ${state.reps}/5</b></div>
+        <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">Coach · Pause</span><b>${state.coachIntro ? 'Intro On' : 'Intro Off'} · ${state.pauseSec}s</b></div>
+      `;
+
+      const galleryKeys = ['garden','sliders','headphones','moon','bell','sound','touch','play','calendar','user','pen','plus','share','drop'];
+      document.getElementById('iconGallery').innerHTML = galleryKeys.map(k => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)]">
+          <span style="color:#256849;">${icon(k, 15)}</span><span>${k}</span>
+        </span>
+      `).join('');
+
+      const nameInput = document.getElementById('nameInput');
+      if (nameInput) {
+        nameInput.addEventListener('input', (e) => { state.name = e.target.value; });
+      }
+      const timeInput = document.getElementById('timeInput');
+      if (timeInput) {
+        timeInput.addEventListener('change', (e) => { state.reminderTime = e.target.value || '08:30'; render(); });
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) {
+        if (e.target.id === 'sheetMount') { state.sheet = null; render(); }
+        return;
+      }
+      if (btn.dataset.goto !== undefined) return goToStep(Number(btn.dataset.goto));
+      if (btn.id === 'prevBtn') return goToStep(state.stepIdx - 1);
+      if (btn.id === 'nextBtn') return goToStep(state.stepIdx + 1);
+      if (btn.id === 'resetProtoBtn') {
+        clearAutoTimers();
+        Object.assign(state, { stepIdx: 0, name: 'Sahil', intention: 'Inner peace', tone: 'Gentle', mode: 'auto', reminderTime: '08:30', quoteIdx: 0, reps: 0, seenAutoTip: false, sheet: null, bgm: 'Birds & Nature', coachIntro: true, pauseSec: 4, soundOn: true, nightGarden: false });
+        return render();
+      }
+      if (btn.id === 'testChimeBtn') {
+        [1,2,3,4,5].forEach((r, i) => setTimeout(() => playVelvetChime(r), i * 420));
+        return;
+      }
+      if (btn.id === 'testCelebrateBtn') {
+        openBloomCelebration();
+        return;
+      }
+
+      const act = btn.dataset.action;
+      if (act === 'next') return goToStep(state.stepIdx + 1);
+      if (act === 'skipOnboarding') return goToStep(7);
+      if (act === 'enterRitual') return goToStep(state.mode === 'auto' ? 7 : 8);
+      if (act === 'swapQuote') { state.quoteIdx++; return render(); }
+      if (act === 'startAuto') return startAutoFlow();
+      if (act === 'pauseAuto') { clearAutoTimers(); return render(); }
+      if (act === 'confirmFirstTip') { state.seenAutoTip = true; state.sheet = null; startAutoFlow(); return; }
+      if (act === 'tapCount') {
+        if (state.reps >= 5) { openBloomCelebration(); return; }
+        state.reps++;
+        playVelvetChime(state.reps);
+        render();
+        if (state.reps >= 5) setTimeout(() => openBloomCelebration(), 850);
+        return;
+      }
+      if (act === 'hearOnce') { playVelvetChime(3); return; }
+      if (act === 'toggleSound') { state.soundOn = !state.soundOn; return render(); }
+      if (act === 'toggleCoach') { state.coachIntro = !state.coachIntro; return render(); }
+      if (act === 'toggleNight') { state.nightGarden = !state.nightGarden; return render(); }
+      if (act === 'fakeShare') {
+        btn.textContent = 'Ready to share (WhatsApp / Stories)';
+        setTimeout(() => render(), 1500);
+        return;
+      }
+
+      if (btn.dataset.selectIntention) { state.intention = btn.dataset.selectIntention; state.quoteIdx = 0; return render(); }
+      if (btn.dataset.selectTone) { state.tone = btn.dataset.selectTone; state.quoteIdx = 0; return render(); }
+      if (btn.dataset.selectMode) { state.mode = btn.dataset.selectMode; return render(); }
+      if (btn.dataset.switchMode) {
+        clearAutoTimers();
+        state.mode = btn.dataset.switchMode;
+        state.stepIdx = state.mode === 'auto' ? 7 : 8;
+        return render();
+      }
+      if (btn.dataset.openSheet) {
+        clearAutoTimers();
+        if (btn.dataset.openSheet === 'bloomCard') { openBloomCelebration(); return; }
+        state.sheet = btn.dataset.openSheet;
+        return render();
+      }
+      if (btn.hasAttribute('data-close-sheet')) { state.sheet = null; return render(); }
+      if (btn.dataset.setBgm) { state.bgm = btn.dataset.setBgm; return render(); }
+      if (btn.dataset.setPause) { state.pauseSec = Number(btn.dataset.setPause); return render(); }
+      if (btn.dataset.sheetIntent) { state.intention = btn.dataset.sheetIntent; state.quoteIdx = 0; return render(); }
+      if (btn.dataset.sheetTone) { state.tone = btn.dataset.sheetTone; state.quoteIdx = 0; return render(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

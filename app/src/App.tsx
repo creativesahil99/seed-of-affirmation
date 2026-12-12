@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
+import { BrandPreloader } from './components/BrandPreloader';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { Toast } from './components/Toast';
 import { DevTools } from './dev/DevTools';
@@ -27,6 +28,7 @@ export function App() {
   const speakingTts = useAppStore((s) => s.speakingTts);
   const listening = useAppStore((s) => s.listening);
   const guidedPhase = useAppStore((s) => s.guidedPhase);
+  const autoFlowPhase = useAppStore((s) => s.autoFlowPhase);
   const plantCount = useAppStore((s) => s.data.plants.length);
   const clockTick = useAppStore((s) => s.clockTick);
   const pageHidden = useAppStore((s) => s.pageHidden);
@@ -69,6 +71,7 @@ export function App() {
     speakingTts,
     listening,
     guidedPhase,
+    autoFlowPhase,
     plantCount,
     clockTick,
     pageHidden,
@@ -102,13 +105,7 @@ export function App() {
   }, [checkForegroundReminder, bumpClockTick]);
 
   if (!hydrated) {
-    return (
-      <div className="shell">
-        <main className="main">
-          <p className="small">Preparing your little garden…</p>
-        </main>
-      </div>
-    );
+    return <BrandPreloader ready={false} motionEnabled={motion} />;
   }
 
   const screen = (() => {
@@ -143,6 +140,7 @@ export function App() {
         {screen}
         <PwaUpdateBanner />
       </AppShell>
+      <BrandPreloader ready={hydrated} motionEnabled={motion} />
       <AppModals />
       <Toast />
     </>

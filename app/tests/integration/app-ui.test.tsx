@@ -33,22 +33,43 @@ describe('App UI integration journey', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Welcome screen
+    // Welcome splash -> 5-step V3 onboarding -> Ready Card -> Ritual
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /good things/i })).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: /plant my first seed/i }));
-    expect(screen.getByRole('heading', { name: /what would you like to nurture/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /what should we call you/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/first name/i), 'Sahil');
+    await user.click(screen.getByRole('button', { name: /continue/i }));
 
-    await user.click(screen.getByRole('button', { name: 'Gratitude' }));
-    await user.click(screen.getByRole('button', { name: /receive my seed/i }));
-    expect(screen.getByText(/0 \/ 5 repetitions/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /what would you like to nurture, sahil/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Gratitude' }));
+    await user.click(screen.getByRole('button', { name: /continue/i }));
 
-    // Count 2 repetitions -> seed dropped + sprout
-    const countBtn = screen.getByRole('button', { name: /count repetition/i });
-    await user.click(countBtn);
-    await user.click(countBtn);
+    expect(screen.getByRole('heading', { name: /what tone feels best/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /warm & encouraging/i }));
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+
+    expect(screen.getByRole('heading', { name: /how do you prefer to practice/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+
+    expect(screen.getByRole('heading', { name: /one calm daily nudge/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /maybe later/i }));
+
+    expect(screen.getByRole('heading', { name: /welcome, sahil/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /begin my first ritual/i }));
+    expect(screen.getByTestId('minimal-ritual')).toBeInTheDocument();
+
+    // First-time ritual walkthrough appears cleanly and dismisses with Skip
+    expect(screen.getByTestId('ritual-walkthrough')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^skip$/i }));
+    expect(screen.queryByTestId('ritual-walkthrough')).not.toBeInTheDocument();
+
+    // Switch to Touch Count and count 2 repetitions -> seed dropped + sprout
+    await user.click(screen.getByRole('tab', { name: /touch count/i }));
+    await user.click(screen.getByRole('button', { name: /tap to count/i }));
+    await user.click(screen.getByRole('button', { name: /tap to count/i }));
     expect(screen.getByText(/2 \/ 5 repetitions/i)).toBeInTheDocument();
 
     // Pause & save -> Garden shows Continue my ritual
@@ -58,7 +79,7 @@ describe('App UI integration journey', () => {
     // Resume and complete remaining 3 repetitions
     await user.click(screen.getByRole('button', { name: /continue my ritual/i }));
     for (let i = 0; i < 3; i += 1) {
-      await user.click(screen.getByRole('button', { name: /count repetition/i }));
+      await user.click(screen.getByRole('button', { name: /tap to count/i }));
     }
 
     // Bloom -> Plant -> Finish -> Celebrate (with DND-off reminder) -> Garden
@@ -85,5 +106,5 @@ describe('App UI integration journey', () => {
     await user.click(screen.getAllByRole('button', { name: /my growth/i })[0]);
     expect(screen.getByText(/plant collection/i)).toBeInTheDocument();
     expect(screen.getByText(/garden 1 · 1\/30/i)).toBeInTheDocument();
-  });
+  }, 15_000);
 });

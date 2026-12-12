@@ -26,12 +26,15 @@ import {
 } from '../domain/ritual';
 import type {
   ActiveModal,
+  AffirmationTone,
   AppStateV2,
   AppView,
+  AutoPauseSeconds,
   BgmTrackId,
   IntentionKey,
   LightingPreference,
   PlantRecord,
+  RitualMode,
 } from '../domain/types';
 import {
   createAiAffirmationAdapter,
@@ -57,6 +60,7 @@ import {
 } from '../services/billing/purchaseAdapter';
 import { createHapticsAdapter, type HapticsAdapter } from '../services/native/nativeHapticsAdapter';
 import {
+  buildCalmReminderNotificationPayload,
   cancelNativeDailyReminder,
   scheduleNativeDailyReminder,
 } from '../services/native/nativeNotificationsAdapter';
@@ -156,6 +160,8 @@ let toastTimerId: ReturnType<typeof setTimeout> | null = null;
 let micStartTimerId: ReturnType<typeof setTimeout> | null = null;
 let guidedTimerId: ReturnType<typeof setTimeout> | null = null;
 let guidedRunToken = 0;
+let autoFlowTimerId: ReturnType<typeof setTimeout> | null = null;
+let autoFlowToken = 0;
 
 // Anti-self-count and utterance deduplication guards
 let ttsGuardUntilMs = 0;
@@ -182,7 +188,20 @@ function clearTransientTimers(): void {
     guidedTimerId = null;
   }
   guidedRunToken += 1;
+  if (autoFlowTimerId) {
+    clearTimeout(autoFlowTimerId);
+    autoFlowTimerId = null;
+  }
+  autoFlowToken += 1;
 }
+
+export type AutoFlowPhase =
+  | 'idle'
+  | 'coach'
+  | 'ai_voice'
+  | 'repeat'
+  | 'chime'
+  | 'complete';
 
 export type GuidedSessionPhase =
   | 'idle'
@@ -241,14 +260,35 @@ export interface AppStore {
   selectedCustomQuote: string | null;
   guidedActive: boolean;
   guidedPhase: GuidedSessionPhase;
+  autoFlowActive: boolean;
+  autoFlowPhase: AutoFlowPhase;
   usedGuidedThisSession: boolean;
   aiAffirmationNote: string | null;
   aiSupportNote: string | null;
   beginRitual: (practiceOnly?: boolean) => void;
+  completeOnboarding: (prefs: {
+    displayName?: string;
+    intention: IntentionKey;
+    tone: AffirmationTone;
+    preferredMode: RitualMode;
+    reminder?: string;
+  }) => void;
+  setDisplayName: (name: string) => void;
+  setTone: (tone: AffirmationTone) => void;
+  setPreferredMode: (mode: RitualMode) => void;
+  setAutoPauseSeconds: (seconds: AutoPauseSeconds) => void;
+  setCoachIntroEnabled: (enabled: boolean) => void;
+  completeRitualTour: () => void;
+  replayRitualTour: () => void;
   selectIntention: (intention: IntentionKey) => void;
+  updateActiveDraftIntentionTone: (intention: IntentionKey, tone: AffirmationTone) => void;
+  swapActiveDraftQuote: () => void;
   cycleDailyAffirmation: () => void;
   requestFreshAffirmations: (focusNote?: string) => Promise<DailyAffirmationResponse>;
   startRitualDraft: () => void;
+  requestAutoFlow: () => void;
+  startAutoFlow: () => void;
+  stopAutoFlow: () => void;
   requestGuidedSession: () => void;
   startGuidedSession: () => void;
   stopGuidedSession: () => void;
@@ -324,6 +364,133 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (guidedRunToken !== token || !get().guidedActive) return;
       fn();
     }, delayMs);
+  };
+
+  const scheduleAutoFlow = (token: number, delayMs: number, fn: () => void) => {
+    if (autoFlowTimerId) clearTimeout(autoFlowTimerId);
+    autoFlowTimerId = setTimeout(() => {
+      autoFlowTimerId = null;
+      if (autoFlowToken !== token || !get().autoFlowActive) return;
+      fn();
+    }, delayMs);
+  };
+
+  const runAutoFlowRound = (token: number) => {
+    const state = get();
+    const draft = state.data.draft;
+    if (autoFlowToken !== token || !state.autoFlowActive || state.view !== 'ritual' || !draft) {
+      return;
+    }
+    if (draft.n >= TOTAL_REPETITIONS) {
+      return;
+    }
+
+    const quote = getRitualQuote(draft.intention, draft.n, draft.quote ?? draft.quotes);
+    const isMuted = !state.data.sound;
+    set({
+      autoFlowPhase: 'ai_voice',
+      speakingTts: !isMuted,
+      voiceState: isMuted ? 'idle' : 'speaking_tts',
+      speechStatus: isMuted
+        ? 'Muted · Read silently at your own pace'
+        : 'Calm AI voice · BGM softly ducked',
+    });
+    ttsGuardUntilMs = isMuted ? 0 : Number.MAX_SAFE_INTEGER;
+
+    const enterMentalRepeatPause = () => {
+      if (autoFlowToken !== token || !get().autoFlowActive) return;
+      const pauseMs = (get().data.autoPauseSeconds || 4) * 1000;
+      ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
+      set({
+        speakingTts: false,
+        voiceState: 'idle',
+        autoFlowPhase: 'repeat',
+        speechStatus: 'Repeat gently in your mind…',
+      });
+
+      scheduleAutoFlow(token, pauseMs, () => {
+        const current = get();
+        const todayKey = getTodayKey(current.data);
+        if (
+          autoFlowToken !== token ||
+          !current.autoFlowActive ||
+          current.view !== 'ritual' ||
+          !current.data.draft ||
+          current.data.draft.day !== todayKey
+        ) {
+          return;
+        }
+
+        const nextCount = Math.min(TOTAL_REPETITIONS, current.data.draft.n + 1);
+        const nextData: AppStateV2 = {
+          ...current.data,
+          draft: { ...current.data.draft, n: nextCount },
+        };
+
+        set((s) => ({
+          data: nextData,
+          autoFlowPhase: nextCount >= TOTAL_REPETITIONS ? 'complete' : 'chime',
+          speechStatus:
+            nextCount < TOTAL_REPETITIONS
+              ? `Soft crystal chime · ${nextCount} / ${TOTAL_REPETITIONS} counted`
+              : 'All 5 complete · ready to bloom',
+          repPulse: s.repPulse + 1,
+        }));
+        persistState(nextData);
+
+        soundAdapter.play('crystal-chime', nextData.sound, nextCount);
+        hapticsAdapter.trigger(
+          nextCount === TOTAL_REPETITIONS ? 'celebrate' : 'repetition',
+          nextData.motion
+        );
+
+        if (nextCount >= TOTAL_REPETITIONS) {
+          scheduleAutoFlow(token, 700, () => {
+            if (autoFlowToken !== token || !get().autoFlowActive) return;
+            soundAdapter.play('bloom', get().data.sound, 5);
+            set({ autoFlowActive: false, autoFlowPhase: 'complete', speakingTts: false });
+            get().navigate('bloom');
+            const bloomToken = autoFlowToken;
+            setTimeout(() => {
+              if (get().view !== 'bloom' || autoFlowToken !== bloomToken || !get().data.sound) return;
+              const cb = {
+                onStart: () => set({ speakingTts: true }),
+                onEnd: () => set({ speakingTts: false }),
+                onError: () => set({ speakingTts: false }),
+              };
+              if (ttsAdapter.speakCoachPrompt) {
+                ttsAdapter.speakCoachPrompt('complete', cb);
+              } else {
+                ttsAdapter.speak(
+                  'Beautiful. Open your eyes. Your flower has bloomed, ready to plant in your garden.',
+                  cb
+                );
+              }
+            }, 520);
+          });
+        } else {
+          scheduleAutoFlow(token, 950, () => runAutoFlowRound(token));
+        }
+      });
+    };
+
+    if (isMuted) {
+      scheduleAutoFlow(token, 1800, enterMentalRepeatPause);
+      return;
+    }
+
+    const started = ttsAdapter.speak(quote, {
+      onStart: () => {
+        if (autoFlowToken !== token) return;
+        ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+      },
+      onEnd: enterMentalRepeatPause,
+      onError: enterMentalRepeatPause,
+    });
+
+    if (!started) {
+      scheduleAutoFlow(token, 1200, enterMentalRepeatPause);
+    }
   };
 
   const runGuidedRound = (token: number) => {
@@ -524,6 +691,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     selectedCustomQuote: null,
     guidedActive: false,
     guidedPhase: 'idle',
+    autoFlowActive: false,
+    autoFlowPhase: 'idle',
     usedGuidedThisSession: false,
     aiAffirmationNote: null,
     aiSupportNote: null,
@@ -814,6 +983,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setPageHidden: (hidden) => {
       set({ pageHidden: hidden });
       if (hidden) {
+        get().stopAutoFlow();
         get().stopGuidedSession();
         get().stopMic();
         get().stopTts();
@@ -822,6 +992,7 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     navigate: (targetView, options) => {
       if (targetView !== 'bloom') {
+        get().stopAutoFlow();
         get().stopGuidedSession();
       }
       get().stopMic();
@@ -891,14 +1062,104 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
 
+      const chosenQuote =
+        get().selectedCustomQuote?.trim() ||
+        pickDailyAffirmation(data.intention, todayKey, get().quoteRotation, data.tone);
       const nextData: AppStateV2 = {
         ...data,
-        draft: null,
         started: true,
+        onboardingCompleted: true,
+        draft: {
+          day: todayKey,
+          n: 0,
+          intention: data.intention,
+          practice: practiceOnly || isTodayComplete(data, todayKey),
+          quote: chosenQuote,
+          quoteSource: get().selectedCustomQuote?.trim() ? 'custom' : 'curated',
+        },
       };
-      set({ data: nextData, pendingPractice: practiceOnly });
+      set({
+        data: nextData,
+        pendingPractice: practiceOnly,
+        selectedCustomQuote: null,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+        autoFlowActive: false,
+        autoFlowPhase: 'idle',
+        guidedActive: false,
+        guidedPhase: 'idle',
+        repPulse: 0,
+      });
       persistState(nextData);
-      navigate('intention');
+      navigate('ritual');
+    },
+
+    completeOnboarding: (prefs) => {
+      const { data, saveReminder, startRitualDraft } = get();
+      const cleanName = (prefs.displayName ?? '').trim().slice(0, 24);
+      const nextData: AppStateV2 = {
+        ...data,
+        started: true,
+        onboardingCompleted: true,
+        displayName: cleanName,
+        intention: prefs.intention,
+        tone: prefs.tone,
+        preferredMode: prefs.preferredMode,
+      };
+      set({
+        data: nextData,
+        quoteRotation: 0,
+        selectedCustomQuote: null,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+        pendingPractice: false,
+      });
+      persistState(nextData);
+      if (prefs.reminder && /^([01]\d|2[0-3]):[0-5]\d$/.test(prefs.reminder)) {
+        saveReminder(prefs.reminder);
+      }
+      startRitualDraft();
+    },
+
+    setDisplayName: (name) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, displayName: name.trim().slice(0, 24) };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    setTone: (tone) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, tone };
+      set({
+        data: nextData,
+        quoteRotation: 0,
+        selectedCustomQuote: null,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+      });
+      persistState(nextData);
+    },
+
+    setPreferredMode: (preferredMode) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, preferredMode };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    setAutoPauseSeconds: (autoPauseSeconds) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, autoPauseSeconds };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    setCoachIntroEnabled: (coachIntroEnabled) => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, coachIntroEnabled };
+      set({ data: nextData });
+      persistState(nextData);
     },
 
     selectIntention: (intention) => {
@@ -912,6 +1173,65 @@ export const useAppStore = create<AppStore>((set, get) => {
         quoteRotation: 0,
         aiAffirmationNote: null,
         aiSupportNote: null,
+      });
+      persistState(nextData);
+    },
+
+    updateActiveDraftIntentionTone: (intention, tone) => {
+      const { data } = get();
+      get().stopAutoFlow();
+      get().stopGuidedSession();
+      const todayKey = getTodayKey(data);
+      const nextQuote = pickDailyAffirmation(intention, todayKey, 0, tone);
+      const nextData: AppStateV2 = {
+        ...data,
+        intention,
+        tone,
+        draft:
+          data.draft && data.draft.day === todayKey
+            ? {
+                ...data.draft,
+                intention,
+                quote: nextQuote,
+                quotes: undefined,
+                quoteSource: 'curated',
+              }
+            : data.draft,
+      };
+      set({
+        data: nextData,
+        quoteRotation: 0,
+        selectedCustomQuote: null,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
+      });
+      persistState(nextData);
+    },
+
+    swapActiveDraftQuote: () => {
+      const { data, quoteRotation } = get();
+      const todayKey = getTodayKey(data);
+      const nextRotation = quoteRotation + 1;
+      const intention = data.draft?.intention ?? data.intention;
+      const nextQuote = pickDailyAffirmation(intention, todayKey, nextRotation, data.tone);
+      const nextData: AppStateV2 = {
+        ...data,
+        draft:
+          data.draft && data.draft.day === todayKey
+            ? {
+                ...data.draft,
+                quote: nextQuote,
+                quotes: undefined,
+                quoteSource: 'curated',
+              }
+            : data.draft,
+      };
+      set({
+        data: nextData,
+        quoteRotation: nextRotation,
+        selectedCustomQuote: null,
+        pendingCustomQuotes: null,
+        pendingQuoteSource: 'curated',
       });
       persistState(nextData);
     },
@@ -988,7 +1308,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         selectedCustomQuote?.trim() ||
         (pendingCustomQuotes && pendingCustomQuotes.length > 0
           ? pendingCustomQuotes[0]
-          : pickDailyAffirmation(data.intention, todayKey, quoteRotation));
+          : pickDailyAffirmation(data.intention, todayKey, quoteRotation, data.tone));
 
       const chosenSource: 'curated' | 'ai' | 'custom' = selectedCustomQuote?.trim()
         ? 'custom'
@@ -1023,6 +1343,96 @@ export const useAppStore = create<AppStore>((set, get) => {
       });
       persistState(nextData);
       navigate('ritual');
+    },
+
+    requestAutoFlow: () => {
+      const { data, startAutoFlow, openModal } = get();
+      if (data.skipDndTip || (data.draft?.n ?? 0) > 0) {
+        startAutoFlow();
+      } else {
+        openModal({ type: 'autoPrep' });
+      }
+    },
+
+    startAutoFlow: () => {
+      const { data, view, stopMic, stopTts, stopGuidedSession } = get();
+      if (view !== 'ritual' || !data.draft) return;
+
+      stopGuidedSession();
+      stopMic();
+      stopTts();
+      if (autoFlowTimerId) {
+        clearTimeout(autoFlowTimerId);
+        autoFlowTimerId = null;
+      }
+      autoFlowToken += 1;
+      const token = autoFlowToken;
+
+      const nextData: AppStateV2 = {
+        ...data,
+        sound: true,
+        skipDndTip: true,
+        preferredMode: 'auto',
+      };
+      persistState(nextData);
+
+      const shouldPlayCoachIntro = nextData.coachIntroEnabled && nextData.draft!.n === 0;
+      set({
+        data: nextData,
+        modal: null,
+        autoFlowActive: true,
+        autoFlowPhase: shouldPlayCoachIntro ? 'coach' : 'ai_voice',
+        usedGuidedThisSession: true,
+        speakingTts: true,
+        voiceState: 'speaking_tts',
+        speechStatus: shouldPlayCoachIntro
+          ? 'Coach intro · gently close your eyes…'
+          : 'Calm AI voice · BGM softly ducked',
+      });
+      ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+
+      if (!shouldPlayCoachIntro) {
+        runAutoFlowRound(token);
+        return;
+      }
+
+      const beginRounds = () => {
+        if (autoFlowToken !== token || !get().autoFlowActive) return;
+        scheduleAutoFlow(token, 450, () => runAutoFlowRound(token));
+      };
+
+      const cb = {
+        onStart: () => {
+          if (autoFlowToken !== token) return;
+          ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+        },
+        onEnd: beginRounds,
+        onError: beginRounds,
+      };
+      const ok = ttsAdapter.speakCoachPrompt
+        ? ttsAdapter.speakCoachPrompt('intro', cb)
+        : ttsAdapter.speak('Find a quiet, comfortable moment, and gently close your eyes.', cb);
+      if (!ok) {
+        scheduleAutoFlow(token, 900, beginRounds);
+      }
+    },
+
+    stopAutoFlow: () => {
+      autoFlowToken += 1;
+      if (autoFlowTimerId) {
+        clearTimeout(autoFlowTimerId);
+        autoFlowTimerId = null;
+      }
+      if (get().autoFlowActive) {
+        ttsAdapter.cancel();
+        set({
+          autoFlowActive: false,
+          autoFlowPhase: 'idle',
+          speakingTts: false,
+          voiceState: 'idle',
+          speechStatus: '',
+        });
+      }
     },
 
     requestGuidedSession: () => {
@@ -1145,6 +1555,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     pauseRitual: () => {
+      get().stopAutoFlow();
       get().stopGuidedSession();
       get().navigate('garden');
     },
@@ -1423,6 +1834,8 @@ export const useAppStore = create<AppStore>((set, get) => {
         const shouldDuck =
           speakingTts ||
           listening ||
+          get().autoFlowPhase === 'coach' ||
+          get().autoFlowPhase === 'ai_voice' ||
           guidedPhase === 'intro' ||
           guidedPhase === 'breath' ||
           guidedPhase === 'repeat_intro' ||
@@ -1473,14 +1886,45 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     toggleSound: () => {
-      const { data } = get();
+      const { data, autoFlowActive, autoFlowPhase } = get();
       const nextEnabled = !data.sound;
       const nextData: AppStateV2 = { ...data, sound: nextEnabled };
-      set({ data: nextData });
+      set({
+        data: nextData,
+        ...(nextEnabled
+          ? {}
+          : {
+              speakingTts: false,
+              voiceState: 'idle' as VoiceMachineState,
+              speechStatus: autoFlowActive ? 'Muted · Read silently at your own pace' : '',
+            }),
+      });
       persistState(nextData);
-      if (nextEnabled) {
+      if (!nextEnabled) {
+        ttsAdapter.cancel();
+        soundAdapter.stopAmbience();
+        if (autoFlowActive && (autoFlowPhase === 'coach' || autoFlowPhase === 'ai_voice')) {
+          scheduleAutoFlow(autoFlowToken, 250, () => runAutoFlowRound(autoFlowToken));
+        }
+      } else {
+        get().syncGardenAmbience();
         soundAdapter.play('repetition', true);
       }
+    },
+
+    completeRitualTour: () => {
+      const { data } = get();
+      if (data.ritualTourSeen) return;
+      const nextData: AppStateV2 = { ...data, ritualTourSeen: true };
+      set({ data: nextData });
+      persistState(nextData);
+    },
+
+    replayRitualTour: () => {
+      const { data } = get();
+      const nextData: AppStateV2 = { ...data, ritualTourSeen: false };
+      set({ data: nextData });
+      persistState(nextData);
     },
 
     waterGarden: () => {
@@ -1589,13 +2033,33 @@ export const useAppStore = create<AppStore>((set, get) => {
     selectCustomAffirmationForToday: (text) => {
       const clean = text.trim();
       if (!clean) return;
+      const { data } = get();
+      const todayKey = getTodayKey(data);
+      const nextData: AppStateV2 = {
+        ...data,
+        started: true,
+        onboardingCompleted: true,
+        draft:
+          data.draft && data.draft.day === todayKey
+            ? { ...data.draft, quote: clean, quotes: undefined, quoteSource: 'custom' }
+            : {
+                day: todayKey,
+                n: 0,
+                intention: data.intention,
+                practice: isTodayComplete(data, todayKey),
+                quote: clean,
+                quoteSource: 'custom',
+              },
+      };
       set({
-        selectedCustomQuote: clean,
-        pendingQuoteSource: 'custom',
+        data: nextData,
+        selectedCustomQuote: null,
+        pendingQuoteSource: 'curated',
         modal: null,
       });
-      get().navigate('intention');
-      get().showToast('Your custom affirmation is selected for today’s ritual.');
+      persistState(nextData);
+      get().navigate('ritual');
+      get().showToast('Your custom affirmation is ready for today’s ritual.');
     },
 
     unlockSimulatedExpansion: async () => {
@@ -1675,7 +2139,14 @@ export const useAppStore = create<AppStore>((set, get) => {
       set({ data: nextData });
       persistState(nextData);
       if (isNativePlatform()) {
-        void scheduleNativeDailyReminder(time).then((res) => {
+        const todayKey = getTodayKey(nextData);
+        const sampleQuote = pickDailyAffirmation(nextData.intention, todayKey, 0, nextData.tone);
+        const payload = buildCalmReminderNotificationPayload({
+          displayName: nextData.displayName || nextData.profile?.name,
+          intention: nextData.intention,
+          quote: sampleQuote,
+        });
+        void scheduleNativeDailyReminder(time, payload).then((res) => {
           showToast(res.message);
         });
       } else {
@@ -1704,7 +2175,13 @@ export const useAppStore = create<AppStore>((set, get) => {
       ).padStart(2, '0')}`;
       if (currentHHMM >= data.reminder && lastReminderDay !== todayKey) {
         set({ lastReminderDay: todayKey });
-        showToast('Your little moment is here. Ready to nurture a seed?');
+        const sampleQuote = pickDailyAffirmation(data.intention, todayKey, 0, data.tone);
+        const payload = buildCalmReminderNotificationPayload({
+          displayName: data.displayName || data.profile?.name,
+          intention: data.intention,
+          quote: sampleQuote,
+        });
+        showToast(`${payload.title} — ${payload.body}`);
       }
     },
 

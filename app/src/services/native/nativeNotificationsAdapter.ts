@@ -1,4 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import type { IntentionKey } from '../../domain/types';
 import { isNativePlatform } from './platform';
 
 export const DAILY_REMINDER_NOTIFICATION_ID = 1001;
@@ -6,6 +7,11 @@ export const DAILY_REMINDER_NOTIFICATION_ID = 1001;
 export interface ParsedReminderTime {
   hour: number;
   minute: number;
+}
+
+export interface CalmReminderPayload {
+  title: string;
+  body: string;
 }
 
 export function parseReminderTime(hhmm: string): ParsedReminderTime | null {
@@ -17,13 +23,41 @@ export function parseReminderTime(hhmm: string): ParsedReminderTime | null {
   };
 }
 
+/**
+ * Builds calm, guilt-free, tone-matched Lock Screen notification copy.
+ * Never includes urgency countdowns, missed-day guilt, or clinical claims.
+ */
+export function buildCalmReminderNotificationPayload(options?: {
+  displayName?: string;
+  intention?: IntentionKey;
+  quote?: string;
+}): CalmReminderPayload {
+  const cleanName = (options?.displayName ?? '').trim().slice(0, 24);
+  const cleanQuote = (options?.quote ?? '').trim();
+
+  const title = cleanName
+    ? `Your quiet minute, ${cleanName}`
+    : options?.intention
+      ? `Seed of Affirmation · ${options.intention}`
+      : 'Seed of Affirmation · 1 min';
+
+  const body = cleanQuote
+    ? `“${cleanQuote}”`
+    : 'Your little moment is here. Ready to nurture a seed?';
+
+  return { title, body };
+}
+
 export interface NativeReminderResult {
   scheduled: boolean;
   permissionDenied?: boolean;
   message: string;
 }
 
-export async function scheduleNativeDailyReminder(hhmm: string): Promise<NativeReminderResult> {
+export async function scheduleNativeDailyReminder(
+  hhmm: string,
+  payload?: CalmReminderPayload
+): Promise<NativeReminderResult> {
   if (!isNativePlatform()) {
     return { scheduled: false, message: 'Not running in a native shell.' };
   }
@@ -32,6 +66,8 @@ export async function scheduleNativeDailyReminder(hhmm: string): Promise<NativeR
   if (!parsed) {
     return { scheduled: false, message: 'Invalid reminder time.' };
   }
+
+  const copy = payload ?? buildCalmReminderNotificationPayload();
 
   try {
     let perms = await LocalNotifications.checkPermissions();
@@ -55,8 +91,8 @@ export async function scheduleNativeDailyReminder(hhmm: string): Promise<NativeR
       notifications: [
         {
           id: DAILY_REMINDER_NOTIFICATION_ID,
-          title: 'Seed of Affirmation',
-          body: 'Your little moment is here. Ready to nurture a seed?',
+          title: copy.title,
+          body: copy.body,
           schedule: {
             on: { hour: parsed.hour, minute: parsed.minute },
             repeats: true,

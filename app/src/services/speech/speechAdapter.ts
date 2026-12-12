@@ -430,13 +430,26 @@ export function createWebSpeechAdapter(): SpeechRecognitionAdapter {
 const PREFERRED_VOICE_PATTERNS = [
   /aria.*natural/i,
   /jenny.*natural/i,
+  /ava.*(natural|enhanced|premium)/i,
+  /emma.*natural/i,
+  /sonia.*natural/i,
+  /libby.*natural/i,
   /samantha/i,
-  /ava.*enhanced/i,
   /google us english/i,
+  /google uk english female/i,
+  /andrew.*natural/i,
+  /brian.*natural/i,
+  /guy.*natural/i,
+  /ryan.*natural/i,
+  /karen|moira|tessa/i,
   /natural/i,
   /neural/i,
+  /enhanced|premium/i,
   /online/i,
+  /zira|hazel|susan|catherine|linda/i,
 ];
+
+const ROBOTIC_VOICE_PATTERN = /\b(david|mark|george|richard|sean|espeak)\b/i;
 
 function pickWarmEnglishVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
@@ -445,24 +458,38 @@ function pickWarmEnglishVoice(): SpeechSynthesisVoice | null {
   const englishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
   const pool = englishVoices.length > 0 ? englishVoices : voices;
 
+  // First pass: prefer humanized neural/natural/female voices while avoiding legacy robotic SAPI5 voices
+  const nonRobotic = pool.filter((v) => !ROBOTIC_VOICE_PATTERN.test(v.name));
+  const searchPool = nonRobotic.length > 0 ? nonRobotic : pool;
+
   for (const pattern of PREFERRED_VOICE_PATTERNS) {
-    const match = pool.find((v) => pattern.test(v.name));
+    const match = searchPool.find((v) => pattern.test(v.name));
     if (match) return match;
   }
-  return pool[0] ?? null;
+  return searchPool[0] ?? pool[0] ?? null;
 }
 
 /**
  * Clip-first humanized TTS adapter:
  * 1. Plays pre-generated Apache-2.0 Kokoro-82M human voice MP3 clip when available for curated affirmations
  *    (consistent warm studio voice across Brave, Chrome, Safari, Android, and iOS).
- * 2. Falls back seamlessly to smart neural OS/browser speechSynthesis for custom/future AI affirmations.
+ * 2. Falls back seamlessly to warm neural/female OS/browser speechSynthesis (actively avoiding legacy
+ *    robotic SAPI5 voices like Microsoft David) for custom or extended affirmations.
  */
 export function createWebTtsAdapter(): TtsAdapter {
   let speaking = false;
   let activeUtterance: SpeechSynthesisUtterance | null = null;
   let activeAudio: HTMLAudioElement | null = null;
   let playToken = 0;
+
+  // Warm up browser voice list early so Chrome/Edge async Google & Natural voices are ready before first tap
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices();
+    } catch {
+      // Ignore environments where getVoices throws before interaction
+    }
+  }
 
   const speakWithSynthesis = (text: string, token: number, callbacks?: TtsCallbacks): boolean => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -476,8 +503,8 @@ export function createWebTtsAdapter(): TtsAdapter {
       activeUtterance = utterance;
       const preferred = pickWarmEnglishVoice();
       if (preferred) utterance.voice = preferred;
-      utterance.rate = 0.85;
-      utterance.pitch = 1.0;
+      utterance.rate = 0.9;
+      utterance.pitch = 1.02;
       utterance.lang = preferred?.lang || 'en-US';
       speaking = true;
 

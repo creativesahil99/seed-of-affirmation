@@ -5,6 +5,10 @@ export type IntentionKey =
   | 'Inner peace'
   | 'Personal growth';
 
+export type AffirmationTone = 'gentle' | 'warm' | 'direct' | 'bold';
+export type RitualMode = 'auto' | 'touch';
+export type AutoPauseSeconds = 3 | 4 | 6;
+
 export type LightingMode = 'morning' | 'night';
 export type LightingPreference = 'auto' | LightingMode;
 
@@ -79,6 +83,13 @@ export interface AppStateV2 {
   lighting: LightingPreference;
   bgm: BgmTrackId;
   skipDndTip: boolean;
+  displayName: string;
+  tone: AffirmationTone;
+  preferredMode: RitualMode;
+  autoPauseSeconds: AutoPauseSeconds;
+  coachIntroEnabled: boolean;
+  onboardingCompleted: boolean;
+  ritualTourSeen: boolean;
   customAffirmationsUnlocked: boolean;
   customAffirmations: CustomAffirmation[];
   land: number;
@@ -95,5 +106,6 @@ export type ActiveModal =
   | { type: 'confirmDeleteAccount' }
   | { type: 'privacy' }
   | { type: 'dndPrep' }
+  | { type: 'autoPrep' }
   | { type: 'customAffirmations' }
   | null;

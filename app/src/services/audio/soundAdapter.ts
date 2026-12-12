@@ -2,6 +2,7 @@ import type { BgmTrackId, IntentionKey } from '../../domain/types';
 
 export type SoundCue =
   | 'repetition'
+  | 'crystal-chime'
   | 'seed-drop'
   | 'stage-up'
   | 'bloom'
@@ -99,7 +100,7 @@ function createNoiseBuffer(audioCtx: AudioContext, seconds = 4): AudioBuffer {
   return buffer;
 }
 
-const REP_SCALE_HZ = [523.25, 587.33, 659.25, 783.99, 1046.5]; // C5, D5, E5, G5, C6
+const REP_SCALE_HZ = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5, D5, E5, G5, A5 (luminous soft crystal pentatonic)
 
 /**
  * Calm, mobile-audible Web Audio SFX + real looping Ambient BGM player with smooth auto-ducking.
@@ -150,6 +151,112 @@ export function createWebSoundAdapter(): SoundAdapter {
     gain.connect(audioCtx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.04);
+  };
+
+  /**
+   * Authentic soft crystal / quartz-glass chime:
+   * - Luminous pentatonic fundamental (C5 -> A5 across reps 1..5)
+   * - Subtle +1.3Hz detuned shimmer sine pair + delicate 2.756x quartz-glass harmonic
+   * - Gentle 22ms felt-mallet attack, low-pass warmth, and airy 2.2s decay
+   */
+  const playCrystalChime = (audioCtx: AudioContext, step = 1) => {
+    const idx = Math.max(0, Math.min(REP_SCALE_HZ.length - 1, step - 1));
+    const f = REP_SCALE_HZ[idx];
+    const now = audioCtx.currentTime;
+
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(3400, now);
+    lp.frequency.exponentialRampToValueAtTime(1400, now + 1.8);
+
+    const master = audioCtx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(0.085, now + 0.022);
+    master.gain.exponentialRampToValueAtTime(0.0003, now + 2.2);
+
+    const oscA = audioCtx.createOscillator();
+    oscA.type = 'sine';
+    oscA.frequency.setValueAtTime(f, now);
+
+    const oscB = audioCtx.createOscillator();
+    oscB.type = 'sine';
+    oscB.frequency.setValueAtTime(f + 1.3, now);
+    const gainB = audioCtx.createGain();
+    gainB.gain.setValueAtTime(0.55, now);
+
+    const oscGlass = audioCtx.createOscillator();
+    oscGlass.type = 'sine';
+    oscGlass.frequency.setValueAtTime(f * 2.756, now);
+    const gainGlass = audioCtx.createGain();
+    gainGlass.gain.setValueAtTime(0.0001, now);
+    gainGlass.gain.linearRampToValueAtTime(0.11, now + 0.015);
+    gainGlass.gain.exponentialRampToValueAtTime(0.0002, now + 0.65);
+
+    const oscOct = audioCtx.createOscillator();
+    oscOct.type = 'sine';
+    oscOct.frequency.setValueAtTime(f * 2, now);
+    const gainOct = audioCtx.createGain();
+    gainOct.gain.setValueAtTime(0.0001, now);
+    gainOct.gain.linearRampToValueAtTime(0.15, now + 0.02);
+    gainOct.gain.exponentialRampToValueAtTime(0.0003, now + 1.15);
+
+    oscA.connect(lp);
+    oscB.connect(gainB);
+    gainB.connect(lp);
+    oscGlass.connect(gainGlass);
+    gainGlass.connect(lp);
+    oscOct.connect(gainOct);
+    gainOct.connect(lp);
+    lp.connect(master);
+    master.connect(audioCtx.destination);
+
+    [oscA, oscB, oscGlass, oscOct].forEach((osc) => {
+      osc.start(now);
+      osc.stop(now + 2.3);
+    });
+  };
+
+  /**
+   * Warm botanical Cmaj9 crystal-harp congratulation fanfare when a newly grown flower settles in the garden.
+   */
+  const playCelebrationFanfare = (audioCtx: AudioContext) => {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51]; // C5 E5 G5 B5 D6 E6
+    const base = audioCtx.currentTime;
+    notes.forEach((f, idx) => {
+      const t = base + idx * 0.11;
+      const isTop = idx >= 4;
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(isTop ? 4200 : 3200, t);
+      lp.frequency.exponentialRampToValueAtTime(1500, t + 1.8);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(isTop ? 0.055 : 0.072, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.00025, t + (isTop ? 2.2 : 1.7));
+
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+
+      const shimmer = audioCtx.createOscillator();
+      shimmer.type = 'sine';
+      shimmer.frequency.setValueAtTime(f * 2.002, t);
+      const sGain = audioCtx.createGain();
+      sGain.gain.setValueAtTime(0.16, t);
+
+      osc.connect(lp);
+      shimmer.connect(sGain);
+      sGain.connect(lp);
+      lp.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(t);
+      shimmer.start(t);
+      osc.stop(t + 2.3);
+      shimmer.stop(t + 2.3);
+    });
   };
 
   const playSoilRustle = (audioCtx: AudioContext) => {
@@ -294,15 +401,10 @@ export function createWebSoundAdapter(): SoundAdapter {
       if (!audioCtx) return;
       try {
         switch (cue) {
-          case 'repetition': {
-            // Warm, clearly audible ascending crystal chime (1 -> 5) + subtle harmonic shimmer
-            const idx = Math.max(0, Math.min(REP_SCALE_HZ.length - 1, (step ?? 1) - 1));
-            const baseHz = REP_SCALE_HZ[idx];
-            playTone(audioCtx, baseHz, 0, 0.45, 0.22, 'sine');
-            playTone(audioCtx, baseHz * 2, 0.03, 0.4, 0.08, 'triangle');
-            playTone(audioCtx, baseHz * 1.5, 0.08, 0.36, 0.06, 'sine');
+          case 'repetition':
+          case 'crystal-chime':
+            playCrystalChime(audioCtx, step ?? 1);
             break;
-          }
           case 'listen-cue':
             // Soft, clear two-note marimba/harp cue telling eyes-closed user "your turn to speak"
             playTone(audioCtx, 440, 0, 0.14, 0.16, 'sine');
@@ -350,13 +452,7 @@ export function createWebSoundAdapter(): SoundAdapter {
             playTone(audioCtx, 1046.5, 0.24, 0.36, 0.14, 'sine');
             break;
           case 'celebrate':
-            // Rich, joyful warm major-9th celebration chord + shimmer
-            playTone(audioCtx, 392.0, 0, 0.75, 0.17, 'sine'); // G4
-            playTone(audioCtx, 523.25, 0.08, 0.8, 0.21, 'sine'); // C5
-            playTone(audioCtx, 659.25, 0.16, 0.85, 0.21, 'sine'); // E5
-            playTone(audioCtx, 783.99, 0.24, 0.92, 0.2, 'sine'); // G5
-            playTone(audioCtx, 1174.66, 0.34, 1.05, 0.13, 'sine'); // D6 shimmer
-            playTone(audioCtx, 1567.98, 0.44, 0.95, 0.08, 'triangle'); // G6 sparkle
+            playCelebrationFanfare(audioCtx);
             break;
         }
       } catch {

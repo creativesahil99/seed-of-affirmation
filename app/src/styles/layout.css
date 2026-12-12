@@ -195,8 +195,30 @@
     padding: calc(17px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
       calc(95px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   }
+  .main.main-ritual {
+    padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+      calc(76px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .main.main-welcome {
+    padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+      calc(82px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .main.main-welcome .topbar {
+    margin-bottom: 12px;
+  }
   .topbar {
     margin-bottom: 23px;
+  }
+  .topbar.topbar-ritual {
+    display: none;
   }
   .topbar .mobile-logo {
     display: flex;

@@ -1,6 +1,6 @@
-import { AFFIRMATION_SETS } from './affirmations';
+import { AFFIRMATION_SETS, getGroundedAffirmationsFor } from './affirmations';
 import { GARDEN_CAPACITY_PER_LAND } from './garden';
-import type { AppStateV2, IntentionKey, PlantRecord } from './types';
+import type { AffirmationTone, AppStateV2, IntentionKey, PlantRecord } from './types';
 
 export const TOTAL_REPETITIONS = 5;
 export const REPS_PER_AFFIRMATION = 5;
@@ -21,8 +21,25 @@ export function getRepetitionInAffirmation(reps: number): number {
 export function pickDailyAffirmation(
   intention: IntentionKey,
   dateKey: string,
-  rotationOffset = 0
+  rotationOffset = 0,
+  tone?: AffirmationTone
 ): string {
+  if (tone) {
+    const ordered = getGroundedAffirmationsFor(intention, tone);
+    if (ordered.length > 0) {
+      const numericDay = Number(dateKey.replace(/-/g, '')) || 0;
+      if (rotationOffset === 0) {
+        // On initial load, always prefer bundled studio Kokoro-voiced clips for the selected tone
+        const toneTop = ordered.slice(0, 3);
+        const voicedInTone = toneTop.filter((item) => Boolean(item.audioUrl));
+        const initialPool = voicedInTone.length > 0 ? voicedInTone : toneTop;
+        const idx = ((numericDay % initialPool.length) + initialPool.length) % initialPool.length;
+        return initialPool[idx].text;
+      }
+      const idx = (((numericDay + rotationOffset) % ordered.length) + ordered.length) % ordered.length;
+      return ordered[idx].text;
+    }
+  }
   const list = AFFIRMATION_SETS[intention];
   const numericDay = Number(dateKey.replace(/-/g, '')) || 0;
   const idx = (((numericDay + rotationOffset) % list.length) + list.length) % list.length;

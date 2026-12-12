@@ -34,15 +34,49 @@ test.describe('Production preview build (no dev controls)', () => {
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-welcome.png') });
 
-    // Intention -> Ritual
+    // V3 Splash -> 5-step illustrated onboarding -> Ready Card -> Ritual
     await page.getByRole('button', { name: /plant my first seed/i }).click();
-    await expect(page.getByRole('heading', { name: /what would you like to nurture/i })).toBeVisible();
-    await page.getByRole('button', { name: /receive my seed/i }).click();
+    await expect(page.getByRole('heading', { name: /what should we call you/i })).toBeVisible();
+    await page.getByLabel(/first name/i).fill('Sahil');
+    await page.getByRole('button', { name: /continue/i }).click();
 
-    const countBtn = page.getByRole('button', { name: /count repetition/i });
-    await countBtn.click();
-    await countBtn.click();
-    await expect(page.getByText('2 / 5 repetitions')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /what would you like to nurture/i })).toBeVisible();
+    await page.getByRole('button', { name: /continue/i }).click();
+
+    await expect(page.getByRole('heading', { name: /what tone feels best/i })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-onboarding-tone.png') });
+    await page.getByRole('button', { name: /continue/i }).click();
+
+    await expect(page.getByRole('heading', { name: /how do you prefer to practice/i })).toBeVisible();
+    await page.getByRole('button', { name: /continue/i }).click();
+
+    await expect(page.getByRole('heading', { name: /one calm daily nudge/i })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-onboarding-reminder.png') });
+    await page.getByRole('button', { name: /maybe later/i }).click();
+
+    await expect(page.getByRole('heading', { name: /welcome, sahil/i })).toBeVisible();
+    await page.getByRole('button', { name: /begin my first ritual/i }).click();
+    await expect(page.getByTestId('minimal-ritual')).toBeVisible();
+
+    // First-time 4-step walkthrough appears on first Ritual visit and dismisses cleanly
+    await expect(page.getByTestId('ritual-walkthrough')).toBeVisible();
+    await page.getByRole('button', { name: /^next$/i }).click();
+    await page.getByRole('button', { name: /^next$/i }).click();
+    await page.getByRole('button', { name: /^next$/i }).click();
+    await page.getByRole('button', { name: /got it/i }).click();
+    await expect(page.getByTestId('ritual-walkthrough')).toHaveCount(0);
+
+    // Capture tall mobile production preview (412x924 Pixel 7, zero dev tools) to verify balanced spacing
+    await page.setViewportSize({ width: 412, height: 924 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-412-ritual-prod.png') });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Switch to Touch Count and count 2 reps
+    await page.getByRole('tab', { name: /touch count/i }).click();
+    await page.getByRole('button', { name: /tap to count/i }).click();
+    await page.getByRole('button', { name: /tap to count/i }).click();
+    await expect(page.getByText('Tap to count · 2 / 5')).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-ritual.png') });
 
     // Pause & save, then reload to verify real IndexedDB/localStorage persistence
@@ -54,7 +88,7 @@ test.describe('Production preview build (no dev controls)', () => {
     // Resume and complete remaining 3 repetitions
     await page.getByRole('button', { name: /continue my ritual/i }).click();
     for (let i = 0; i < 3; i += 1) {
-      await page.getByRole('button', { name: /count repetition/i }).click();
+      await page.getByRole('button', { name: /tap to count/i }).click();
     }
 
     await expect(page.getByRole('heading', { name: /look what you’ve grown/i })).toBeVisible();
@@ -64,6 +98,8 @@ test.describe('Production preview build (no dev controls)', () => {
     await expect(page.getByRole('heading', { name: /you did it!/i })).toBeVisible({
       timeout: 5000,
     });
+    await expect(page.getByRole('button', { name: /share bloom card/i })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-celebrate.png') });
 
     await page.getByRole('button', { name: /continue to garden/i }).click();
     await expect(page.getByText('1 / 30 plants')).toBeVisible();
@@ -193,12 +229,23 @@ test.describe('Dev server visual & responsive verification (30-plant, night, exp
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-profile.png') });
 
-    // Mobile practice ritual screenshot
+    // Mobile practice ritual screenshot — verify zero horizontal overflow, walkthrough replay, & updated layout
     await page.getByRole('navigation', { name: /mobile navigation/i }).getByRole('button', { name: /garden/i }).click();
     await page.getByRole('button', { name: /practice again/i }).click();
-    await page.getByRole('button', { name: /receive my seed/i }).click();
+    await expect(page.getByTestId('minimal-ritual')).toBeVisible();
+    // Dismiss walkthrough if shown so we capture clean ritual first, then replay for tour screenshot
+    if ((await page.getByTestId('ritual-walkthrough').count()) > 0) {
+      await page.getByRole('button', { name: /^skip$/i }).click();
+    }
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-ritual.png') });
+
+    // Capture live walkthrough callout screenshot on mobile 390x844
+    await page.getByRole('button', { name: /sound, music and custom affirmations/i }).click();
+    await page.getByRole('button', { name: /replay quick screen guide/i }).click();
+    await expect(page.getByTestId('ritual-walkthrough')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'mobile-390-ritual-tour.png') });
+    await page.getByRole('button', { name: /^skip$/i }).click();
 
     // Narrow mobile 320x568 overflow check
     await page.setViewportSize({ width: 320, height: 568 });

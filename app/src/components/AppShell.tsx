@@ -15,7 +15,7 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   { view: 'garden', desktopLabel: 'My garden', mobileLabel: 'Garden', icon: 'garden' },
-  { view: 'ritual', desktopLabel: 'Affirmations', mobileLabel: 'Speak', icon: 'mic' },
+  { view: 'ritual', desktopLabel: 'Affirmations', mobileLabel: 'Today', icon: 'spark' },
   { view: 'growth', desktopLabel: 'My growth', mobileLabel: 'Growth', icon: 'calendar' },
   { view: 'profile', desktopLabel: 'My space', mobileLabel: 'Me', icon: 'user' },
 ];
@@ -89,8 +89,10 @@ export function AppShell({
         </div>
       </aside>
 
-      <main className="main">
-        <header className="topbar">
+      <main
+        className={`main ${view === 'ritual' ? 'main-ritual' : ''} ${view === 'welcome' ? 'main-welcome' : ''}`}
+      >
+        <header className={`topbar ${view === 'ritual' ? 'topbar-ritual' : ''}`}>
           <div className="mobile-logo">
             <Logo />
           </div>

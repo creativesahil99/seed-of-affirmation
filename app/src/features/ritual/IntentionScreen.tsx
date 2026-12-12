@@ -30,7 +30,7 @@ export function IntentionScreen() {
   const previewQuote =
     selectedCustomQuote ||
     (pendingCustomQuotes && pendingCustomQuotes[0]) ||
-    pickDailyAffirmation(data.intention, todayKey, quoteRotation);
+    pickDailyAffirmation(data.intention, todayKey, quoteRotation, data.tone);
 
   return (
     <>

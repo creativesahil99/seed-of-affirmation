@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { Modal } from '../../components/Modal';
-import { AFFIRMATION_SETS } from '../../domain/affirmations';
+import { AFFIRMATION_SETS, getAffirmationOrigin } from '../../domain/affirmations';
 import { getEffectiveDateKey } from '../../domain/calendar';
-import { isTodayComplete } from '../../domain/ritual';
+import { isTodayComplete, pickDailyAffirmation } from '../../domain/ritual';
+import { buildCalmReminderNotificationPayload } from '../../services/native/nativeNotificationsAdapter';
 import { useAppStore } from '../../store/useAppStore';
 
 function AccountModalContent() {
@@ -195,22 +196,46 @@ function AccountModalContent() {
 }
 
 function ReminderModalContent() {
-  const reminder = useAppStore((s) => s.data.reminder);
+  const data = useAppStore((s) => s.data);
   const saveReminder = useAppStore((s) => s.saveReminder);
   const closeModal = useAppStore((s) => s.closeModal);
 
-  const [time, setTime] = useState(reminder || '07:00');
+  const [time, setTime] = useState(data.reminder || '08:30');
+  const todayKey = getEffectiveDateKey(import.meta.env.DEV ? data.offset : 0, 0);
+  const previewQuote = pickDailyAffirmation(data.intention, todayKey, 0, data.tone);
+  const previewPayload = buildCalmReminderNotificationPayload({
+    displayName: data.displayName || data.profile?.name,
+    intention: data.intention,
+    quote: previewQuote,
+  });
+
+  const [rawH, rawM] = time.split(':');
+  const hNum = Number(rawH);
+  const displayClock = Number.isNaN(hNum) ? '8:30' : `${hNum % 12 || 12}:${rawM ?? '30'}`;
 
   return (
     <>
       <div className="eyebrow">Your daily moment</div>
       <h2 className="mt">When would you like to grow?</h2>
-      <p>
-        Set a morning or bedtime reminder preference. Native daily reminders schedule on Android
-        and iOS; browser reminders appear while the app is open.
+      <p className="small">
+        Calm Lock Screen preview — native reminders schedule on Android &amp; iOS; browser reminders
+        appear while the app is open.
       </p>
+      <div className="lockscreen-preview mb" aria-label="Lock screen reminder preview">
+        <div className="lockscreen-clock">{displayClock}</div>
+        <div className="lockscreen-card">
+          <div className="between">
+            <span className="lockscreen-app">
+              <Icon name="garden" /> Seed of Affirmation
+            </span>
+            <span className="small">now</span>
+          </div>
+          <div className="lockscreen-title">{previewPayload.title}</div>
+          <div className="lockscreen-body">{previewPayload.body}</div>
+        </div>
+      </div>
       <div className="actions">
-        <Button variant="secondary" onClick={() => setTime('07:00')}>
+        <Button variant="secondary" onClick={() => setTime('08:30')}>
           <Icon name="sun" /> Morning
         </Button>
         <Button variant="secondary" onClick={() => setTime('21:00')}>
@@ -241,7 +266,7 @@ function ReminderModalContent() {
 
 function DayDetailModalContent({ dateKey }: { dateKey: string }) {
   const session = useAppStore((s) => s.data.sessions[dateKey]);
-  const closeModal = useAppStore((s) => s.closeModal);
+  const origin = session?.quote ? getAffirmationOrigin(session.quote) : null;
 
   return (
     <>
@@ -255,9 +280,16 @@ function DayDetailModalContent({ dateKey }: { dateKey: string }) {
           : 'No completed ritual on this date.'}
       </p>
       {session ? (
-        <div className="stack mb">
+        <div className="stack">
           {session.quote ? (
-            <p style={{ margin: 0, fontWeight: 600 }}>“{session.quote}”</p>
+            <>
+              <p style={{ margin: 0, fontWeight: 650, color: 'var(--ink)' }}>“{session.quote}”</p>
+              {origin ? (
+                <p className="small" style={{ margin: 0 }}>
+                  Rooted in {origin.toLowerCase()}.
+                </p>
+              ) : null}
+            </>
           ) : (
             AFFIRMATION_SETS[session.intention].map((quote) => (
               <p key={quote} style={{ margin: 0 }}>
@@ -267,9 +299,49 @@ function DayDetailModalContent({ dateKey }: { dateKey: string }) {
           )}
         </div>
       ) : null}
-      <Button variant="secondary" fullWidth onClick={closeModal}>
-        Close
-      </Button>
+    </>
+  );
+}
+
+function AutoPrepModalContent() {
+  const startAutoFlow = useAppStore((s) => s.startAutoFlow);
+
+  return (
+    <>
+      <div className="eyebrow">1 quiet minute</div>
+      <h2 className="mt">Before your first Auto-Flow</h2>
+      <div className="auto-prep-list">
+        <div className="auto-prep-item">
+          <span className="auto-prep-icon" aria-hidden="true">
+            <Icon name="headphones" />
+          </span>
+          <div>
+            <strong>Wear headphones</strong>
+            <span className="small">
+              For calm Kokoro AI voice, ambient BGM &amp; soft crystal chimes.
+            </span>
+          </div>
+        </div>
+        <div className="auto-prep-item">
+          <span className="auto-prep-icon" aria-hidden="true">
+            <Icon name="moon" />
+          </span>
+          <div>
+            <strong>Silence notifications</strong>
+            <span className="small">
+              Turn on Do Not Disturb so your five repetitions stay peaceful.
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="stack mt">
+        <Button variant="blue" fullWidth onClick={startAutoFlow}>
+          <Icon name="play" /> Begin Auto-Flow
+        </Button>
+        <p className="small center" style={{ margin: 0 }}>
+          Shown once · Future sessions start immediately
+        </p>
+      </div>
     </>
   );
 }
@@ -499,7 +571,9 @@ export function AppModals() {
                 ? 'Privacy and disclosures'
                 : modal?.type === 'dndPrep'
                   ? 'Headphones and Do Not Disturb tip'
-                  : modal?.type === 'customAffirmations'
+                  : modal?.type === 'autoPrep'
+                    ? 'Before your first Auto-Flow'
+                    : modal?.type === 'customAffirmations'
                     ? 'Custom Affirmations'
                     : modal?.type === 'confirmReset'
                       ? 'Reset local data'
@@ -511,6 +585,7 @@ export function AppModals() {
       {modal?.type === 'reminder' ? <ReminderModalContent /> : null}
       {modal?.type === 'dayDetail' ? <DayDetailModalContent dateKey={modal.dateKey} /> : null}
       {modal?.type === 'dndPrep' ? <DndPrepModalContent /> : null}
+      {modal?.type === 'autoPrep' ? <AutoPrepModalContent /> : null}
       {modal?.type === 'customAffirmations' ? <CustomAffirmationsModalContent /> : null}
       {modal?.type === 'confirmFullDemo' && import.meta.env.DEV ? (
         <>
@@ -588,9 +663,6 @@ export function AppModals() {
             </a>
             .
           </p>
-          <Button variant="secondary" fullWidth onClick={closeModal}>
-            Close
-          </Button>
         </>
       ) : null}
     </Modal>
