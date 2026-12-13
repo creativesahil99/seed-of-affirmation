@@ -17,7 +17,7 @@ ENV NODE_OPTIONS=--max-old-space-size=320
 ENV PORT=7860
 
 RUN mkdir -p /app/hf-cache /tmp/tts-cache \
-  && node -e "import('kokoro-js').then(async ({ KokoroTTS }) => { const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }); await tts.generate('Hi.', { voice: 'af_heart', speed: 0.88 }); console.log('Model & af_heart voice pre-warmed!'); })" \
+  && node --input-type=module -e "import { KokoroTTS } from 'kokoro-js'; await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }); console.log('Model cached');" \
   && chmod -R a+rwX /app/hf-cache /tmp/tts-cache
 
 COPY server.mjs ./
