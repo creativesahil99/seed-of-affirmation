@@ -19,6 +19,7 @@ const inFlightRequests = new Map<string, Promise<string | null>>();
 
 type TtsEndpointState = 'unknown' | 'available' | 'unavailable';
 let ttsEndpointState: TtsEndpointState = 'unknown';
+let directTtsUrl: string | null = null;
 let capabilityProbePromise: Promise<boolean> | null = null;
 
 /**
@@ -65,9 +66,13 @@ export async function probeCustomTtsCapability(): Promise<boolean> {
         ttsEndpointState = 'unavailable';
         return false;
       }
-      const data = (await res.json()) as { configured?: unknown };
+      const data = (await res.json()) as { configured?: unknown; directUrl?: unknown };
       const available = data?.configured === true;
       ttsEndpointState = available ? 'available' : 'unavailable';
+      directTtsUrl =
+        available && typeof data?.directUrl === 'string' && data.directUrl.startsWith('https://')
+          ? data.directUrl
+          : null;
       return available;
     } catch {
       return false;
@@ -154,27 +159,41 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
       // Proceed to network synthesis if IndexedDB is blocked (e.g. private browsing restrictions)
     }
 
-    // 2. Request exact Kokoro-82M `af_heart` synthesis from `/api/tts`
+    // 2. Request exact Kokoro-82M `af_heart` synthesis from direct Kokoro host (avoids 10s serverless timeout)
+    //    or `/api/tts` proxy (DeepInfra / local preview bridge).
     if (typeof fetch === 'undefined' || ttsEndpointState === 'unavailable') return null;
+    if (ttsEndpointState === 'unknown') {
+      const ok = await probeCustomTtsCapability();
+      if (!ok) return null;
+    }
+    const targetUrl = directTtsUrl || TTS_ENDPOINT;
+    const timeoutMs = directTtsUrl ? 120_000 : 25_000;
     try {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 25_000) : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
-        const res = await fetch(TTS_ENDPOINT, {
+        const res = await fetch(targetUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: cleanText, voice: VOICE_ID, speed: 0.88 }),
+          body: JSON.stringify({
+            model: 'kokoro',
+            input: cleanText,
+            text: cleanText,
+            voice: VOICE_ID,
+            speed: 0.88,
+            response_format: 'mp3',
+          }),
           signal: controller?.signal,
         });
         if (!res.ok) {
-          if (res.status === 404 || res.status === 405 || res.status === 503) {
+          if (!directTtsUrl && (res.status === 404 || res.status === 405 || res.status === 503)) {
             ttsEndpointState = 'unavailable';
           }
           return null;
         }
         const contentType = res.headers.get('content-type') || 'audio/mpeg';
         if (!contentType.startsWith('audio/')) {
-          ttsEndpointState = 'unavailable';
+          if (!directTtsUrl) ttsEndpointState = 'unavailable';
           return null;
         }
         ttsEndpointState = 'available';

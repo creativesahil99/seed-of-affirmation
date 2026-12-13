@@ -610,7 +610,7 @@ function CustomAffirmationsModalContent() {
                 </strong>
                 <span className="small">
                   {preparingVoice
-                    ? 'Shaping your words in our studio voice — playback starts automatically.'
+                    ? 'Shaping your words in our studio voice — first time may take a few seconds, then replays start instantly.'
                     : 'Saved on this device — replays start instantly.'}
                 </span>
               </div>
@@ -665,7 +665,7 @@ function CustomAffirmationsModalContent() {
                   </strong>
                   <span className="small">
                     {preparingVoice
-                      ? 'Shaping your words in our studio voice — playback starts automatically.'
+                      ? 'Shaping your words in our studio voice — first creation can take a moment, then replays start instantly.'
                       : 'Saved on this device — replays start instantly.'}
                   </span>
                 </div>

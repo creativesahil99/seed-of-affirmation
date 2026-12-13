@@ -29,13 +29,20 @@ export default async function handler(request) {
   const configured = Boolean(deepInfraKey || customKokoroUrl);
   const provider = deepInfraKey ? 'deepinfra' : customKokoroUrl ? 'kokoro-custom' : 'none';
 
-  // Fast capability check so mobile clients know synchronously on tap whether studio `/api/tts` is live
+  // Fast capability check so mobile clients know synchronously on tap whether studio `/api/tts` is live.
+  // When using a public self-hosted Kokoro server (`KOKORO_TTS_URL` without a secret key),
+  // expose `directUrl` so the browser calls it directly and avoids Netlify's 10s free-tier timeout.
   if (request.method === 'GET') {
+    const directUrl =
+      !deepInfraKey && customKokoroUrl && !customKokoroKey
+        ? `${customKokoroUrl}/v1/audio/speech`
+        : undefined;
     return new Response(
       JSON.stringify({
         configured,
         voice: configured ? 'af_heart' : 'device',
         provider,
+        ...(directUrl ? { directUrl } : {}),
       }),
       {
         status: 200,

@@ -115,22 +115,24 @@ async function synthesizeAudio(text, voice = 'af_heart', speed = 0.88) {
   return job;
 }
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
-  // Health check for Hugging Face Spaces
+  // Health check for Hugging Face Spaces / Render
   if (req.method === 'GET' && (urlPath === '/' || urlPath === '/health')) {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ status: 'ok', model: 'kokoro-82m', voice: 'af_heart' }));
     return;
   }
 
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    });
+    res.writeHead(204, CORS_HEADERS);
     res.end();
     return;
   }
@@ -140,7 +142,7 @@ const server = http.createServer(async (req, res) => {
     if (requiredKey) {
       const auth = req.headers.authorization || '';
       if (auth !== `Bearer ${requiredKey}`) {
-        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.writeHead(401, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Unauthorized' }));
         return;
       }
@@ -161,12 +163,12 @@ const server = http.createServer(async (req, res) => {
         .slice(0, 140);
 
       if (cleaned.length < 3) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.writeHead(400, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Text must be 3-140 characters.' }));
         return;
       }
       if (BLOCKED_PATTERN.test(cleaned)) {
-        res.writeHead(422, { 'Content-Type': 'application/json' });
+        res.writeHead(422, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Please use gentle, respectful words.' }));
         return;
       }
@@ -177,6 +179,7 @@ const server = http.createServer(async (req, res) => {
 
       const { bytes, contentType } = await synthesizeAudio(cleaned, voice, speed);
       res.writeHead(200, {
+        ...CORS_HEADERS,
         'Content-Type': contentType,
         'Content-Length': String(bytes.length),
         'Cache-Control': 'public, max-age=31536000, immutable',
@@ -185,13 +188,13 @@ const server = http.createServer(async (req, res) => {
       res.end(bytes);
     } catch (err) {
       console.error('[kokoro-space] Synthesis error:', err?.message || err);
-      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.writeHead(500, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'TTS generation failed' }));
     }
     return;
   }
 
-  res.writeHead(404, { 'Content-Type': 'application/json' });
+  res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ error: 'Not found' }));
 });
 
