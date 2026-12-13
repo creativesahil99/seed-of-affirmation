@@ -1,6 +1,6 @@
 /**
  * Serverless Kokoro-82M (`af_heart`, speed 0.88) TTS endpoint for Custom Affirmations.
- * Uses DeepInfra's OpenAI-compatible speech API (~$0.80 / 1M chars) when `DEEPINFRA_API_KEY`
+ * Supports DeepInfra (`DEEPINFRA_API_KEY`) or self-hosted Kokoro (`KOKORO_TTS_URL`) configured in Netlify.
  * is set in Netlify Environment Variables. Never exposes API keys to the client.
  *
  * Returns `503` cleanly when unconfigured so the PWA gracefully falls back to device voice.
