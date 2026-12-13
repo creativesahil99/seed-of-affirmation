@@ -17,10 +17,34 @@ export default async function handler(request) {
     return new Response(null, {
       status: 204,
       headers: {
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
       },
     });
+  }
+
+  const deepInfraKey = globalThis.process?.env?.DEEPINFRA_API_KEY?.trim() || '';
+  const customKokoroUrl = globalThis.process?.env?.KOKORO_TTS_URL?.trim().replace(/\/+$/, '') || '';
+  const customKokoroKey = globalThis.process?.env?.KOKORO_TTS_API_KEY?.trim() || '';
+  const configured = Boolean(deepInfraKey || customKokoroUrl);
+  const provider = deepInfraKey ? 'deepinfra' : customKokoroUrl ? 'kokoro-custom' : 'none';
+
+  // Fast capability check so mobile clients know synchronously on tap whether studio `/api/tts` is live
+  if (request.method === 'GET') {
+    return new Response(
+      JSON.stringify({
+        configured,
+        voice: configured ? 'af_heart' : 'device',
+        provider,
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=60',
+        },
+      }
+    );
   }
 
   if (request.method !== 'POST') {
@@ -30,8 +54,7 @@ export default async function handler(request) {
     });
   }
 
-  const apiKey = globalThis.process?.env?.DEEPINFRA_API_KEY;
-  if (!apiKey) {
+  if (!configured) {
     return new Response(
       JSON.stringify({ error: 'Custom Kokoro voice API not configured yet' }),
       {
@@ -85,14 +108,19 @@ export default async function handler(request) {
   const speed = Math.max(0.75, Math.min(1.1, rawSpeed));
 
   try {
-    const upstream = await fetch(DEEPINFRA_TTS_URL, {
+    const endpoint = deepInfraKey ? DEEPINFRA_TTS_URL : `${customKokoroUrl}/v1/audio/speech`;
+    const headers = { 'Content-Type': 'application/json' };
+    if (deepInfraKey) {
+      headers.Authorization = `Bearer ${deepInfraKey}`;
+    } else if (customKokoroKey) {
+      headers.Authorization = `Bearer ${customKokoroKey}`;
+    }
+
+    const upstream = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
-        model: 'hexgrad/Kokoro-82M',
+        model: deepInfraKey ? 'hexgrad/Kokoro-82M' : 'kokoro',
         input: cleaned,
         voice,
         speed,
@@ -110,13 +138,14 @@ export default async function handler(request) {
       );
     }
 
+    const contentType = upstream.headers.get('content-type') || 'audio/mpeg';
     const audioBytes = await upstream.arrayBuffer();
     return new Response(audioBytes, {
       status: 200,
       headers: {
-        'Content-Type': 'audio/mpeg',
+        'Content-Type': contentType.startsWith('audio/') ? contentType : 'audio/mpeg',
         'Cache-Control': 'public, max-age=31536000, immutable',
-        'X-Voice-Model': `kokoro-82m-${voice}`,
+        'X-Voice-Model': `kokoro-82m-${voice}-${provider}`,
       },
     });
   } catch {

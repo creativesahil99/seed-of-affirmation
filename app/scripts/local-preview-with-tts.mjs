@@ -105,6 +105,16 @@ async function synthesizeKokoroWav(text, voice = 'af_heart', speed = 0.88) {
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
+  // Capability check for local Kokoro-82M af_heart TTS endpoint
+  if (urlPath === '/api/tts' && req.method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-cache',
+    });
+    res.end(JSON.stringify({ configured: true, voice: 'af_heart', provider: 'kokoro-local' }));
+    return;
+  }
+
   // Local Kokoro-82M af_heart TTS synthesis endpoint
   if (urlPath === '/api/tts' && req.method === 'POST') {
     let raw = '';

@@ -2,6 +2,7 @@ import { getCuratedAffirmationAudioUrl } from '../../domain/affirmations';
 import {
   ensureCustomVoiceAudioUrl,
   getCachedCustomVoiceUrlSync,
+  isCustomTtsApiAvailableSync,
 } from './customVoiceCache';
 
 export type SpeechErrorCode =
@@ -459,7 +460,8 @@ const PREFERRED_VOICE_PATTERNS = [
   /zira|hazel|susan|catherine|linda/i,
 ];
 
-const ROBOTIC_VOICE_PATTERN = /\b(david|mark|george|richard|sean|espeak)\b/i;
+const ROBOTIC_VOICE_PATTERN =
+  /\b(david|mark|george|richard|sean|espeak|zarvox|bubbles|bells|albert|boing|trinoids|whisper|bad news|good news|bahh|cellos|deranged|hysterical|jester|organ|superstar|wobble|fred|ralph|junior|kathy)\b/i;
 
 function pickWarmEnglishVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
@@ -537,7 +539,11 @@ export function createWebTtsAdapter(): TtsAdapter {
       return false;
     }
     try {
-      window.speechSynthesis.cancel();
+      // Avoid calling cancel() when idle: on iOS Safari, an unnecessary cancel() right before
+      // speak() can cause WebKit to silently drop the immediately queued utterance.
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
       const utterance = new SpeechSynthesisUtterance(text);
       activeUtterance = utterance;
       const preferred = pickWarmEnglishVoice();
@@ -719,8 +725,13 @@ export function createWebTtsAdapter(): TtsAdapter {
       }
 
       // 3. Synthesize custom affirmation once via `/api/tts` (Kokoro-82M af_heart, cached in IndexedDB)
-      //    and gracefully fall back to browser/OS voice only if offline or unconfigured.
-      if (typeof Audio !== 'undefined' && import.meta.env.MODE !== 'test') {
+      //    when studio `/api/tts` is available. When unconfigured on this host, fall back SYNCHRONOUSLY
+      //    inside the user's tap gesture so iOS Safari & Android Chrome speak immediately with zero hang.
+      if (
+        typeof Audio !== 'undefined' &&
+        import.meta.env.MODE !== 'test' &&
+        isCustomTtsApiAvailableSync()
+      ) {
         speaking = true;
         callbacks?.onPreparing?.();
         void ensureCustomVoiceAudioUrl(text).then((customUrl) => {
@@ -794,7 +805,9 @@ export function createWebTtsAdapter(): TtsAdapter {
       }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
-          window.speechSynthesis.cancel();
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+          }
         } catch {
           // Ignore cancel errors
         }

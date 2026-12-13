@@ -17,6 +17,69 @@ interface CachedClipRecord {
 const memoryUrls = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string | null>>();
 
+type TtsEndpointState = 'unknown' | 'available' | 'unavailable';
+let ttsEndpointState: TtsEndpointState = 'unknown';
+let capabilityProbePromise: Promise<boolean> | null = null;
+
+/**
+ * Synchronous check used inside tap gesture handlers (critical for iOS Safari):
+ * Returns `false` if `/api/tts` is known to be unconfigured so the app falls back
+ * synchronously inside the tap gesture instead of waiting on a 503 network round-trip.
+ */
+export function isCustomTtsApiAvailableSync(): boolean {
+  if (import.meta.env.MODE === 'test') return false;
+  return ttsEndpointState !== 'unavailable';
+}
+
+/**
+ * Lightweight background capability probe (`GET /api/tts`) run on startup and modal open.
+ * Determines ahead of time whether studio `af_heart` synthesis is configured on this host.
+ */
+export async function probeCustomTtsCapability(): Promise<boolean> {
+  if (import.meta.env.MODE === 'test' || typeof fetch === 'undefined') {
+    ttsEndpointState = 'unavailable';
+    return false;
+  }
+  if (ttsEndpointState === 'available') return true;
+  if (ttsEndpointState === 'unavailable') return false;
+  if (capabilityProbePromise) return capabilityProbePromise;
+
+  capabilityProbePromise = (async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+    try {
+      const res = await fetch(TTS_ENDPOINT, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller?.signal,
+      });
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 405 || res.status === 503) {
+          ttsEndpointState = 'unavailable';
+        }
+        return false;
+      }
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        // SPA fallback returned index.html -> no `/api/tts` backend present
+        ttsEndpointState = 'unavailable';
+        return false;
+      }
+      const data = (await res.json()) as { configured?: unknown };
+      const available = data?.configured === true;
+      ttsEndpointState = available ? 'available' : 'unavailable';
+      return available;
+    } catch {
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+      capabilityProbePromise = null;
+    }
+  })();
+
+  return capabilityProbePromise;
+}
+
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
 function getDb(): Promise<IDBPDatabase> | null {
@@ -92,7 +155,7 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
     }
 
     // 2. Request exact Kokoro-82M `af_heart` synthesis from `/api/tts`
-    if (typeof fetch === 'undefined') return null;
+    if (typeof fetch === 'undefined' || ttsEndpointState === 'unavailable') return null;
     try {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 25_000) : null;
@@ -103,9 +166,18 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
           body: JSON.stringify({ text: cleanText, voice: VOICE_ID, speed: 0.88 }),
           signal: controller?.signal,
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 405 || res.status === 503) {
+            ttsEndpointState = 'unavailable';
+          }
+          return null;
+        }
         const contentType = res.headers.get('content-type') || 'audio/mpeg';
-        if (!contentType.startsWith('audio/')) return null;
+        if (!contentType.startsWith('audio/')) {
+          ttsEndpointState = 'unavailable';
+          return null;
+        }
+        ttsEndpointState = 'available';
         const blob = await res.blob();
         if (!blob || blob.size < 256) return null;
 

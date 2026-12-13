@@ -77,7 +77,9 @@ import {
 } from '../services/navigation/router';
 import {
   ensureCustomVoiceAudioUrl,
+  isCustomTtsApiAvailableSync,
   prewarmSavedCustomVoices,
+  probeCustomTtsCapability,
 } from '../services/speech/customVoiceCache';
 import {
   createWebSpeechAdapter,
@@ -753,6 +755,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled,
         syncState: authAdapter.mode === 'firebase' ? 'idle' : 'local',
       });
+      void probeCustomTtsCapability();
       if (result.state.customAffirmations.length > 0) {
         void prewarmSavedCustomVoices(result.state.customAffirmations.map((c) => c.text));
       }
@@ -2098,8 +2101,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       }
       get().stopMic();
       ttsAdapter.cancel();
-      if (!getCuratedAffirmationAudioUrl(text)) {
+      if (!getCuratedAffirmationAudioUrl(text) && isCustomTtsApiAvailableSync()) {
         ttsAdapter.primeAudioForGesture?.();
+        ttsAdapter.primeSynthesisForGesture?.();
       }
       let isPreparing = false;
       const started = ttsAdapter.speak(text, {
@@ -2123,12 +2127,19 @@ export const useAppStore = create<AppStore>((set, get) => {
             speakingTts: false,
             previewingVoiceText: null,
           }),
-        onError: () =>
+        onError: () => {
+          const wasActive = get().preparingVoice || get().speakingTts;
           set({
             preparingVoice: false,
             speakingTts: false,
             previewingVoiceText: null,
-          }),
+          });
+          if (wasActive) {
+            get().showToast(
+              'Voice preview could not start — check your phone’s silent switch or volume and try again.'
+            );
+          }
+        },
       });
       if (started && !isPreparing) {
         set({

@@ -2999,3 +2999,9 @@
 .btn-soft-danger:active {
   transform: scale(0.97);
 }
+
+.custom-affirmation-actions .btn {
+  white-space: nowrap;
+  padding: 11px 12px;
+  font-size: 0.88rem;
+}

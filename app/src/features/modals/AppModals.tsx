@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
@@ -12,6 +12,7 @@ import { getEffectiveDateKey } from '../../domain/calendar';
 import { isTodayComplete, pickDailyAffirmation } from '../../domain/ritual';
 import { TRANSITIONS } from '../../motion/tokens';
 import { buildCalmReminderNotificationPayload } from '../../services/native/nativeNotificationsAdapter';
+import { probeCustomTtsCapability } from '../../services/speech/customVoiceCache';
 import { useAppStore } from '../../store/useAppStore';
 
 const IS_TEST_ENV = import.meta.env.MODE === 'test';
@@ -416,6 +417,10 @@ function CustomAffirmationsModalContent() {
   const [guardAlert, setGuardAlert] = useState<AffirmationSafetyResult | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
+  useEffect(() => {
+    void probeCustomTtsCapability();
+  }, []);
+
   const trimmedDraft = draftText.trim();
   const isDraftTarget =
     previewingVoiceText !== null &&
@@ -500,7 +505,7 @@ function CustomAffirmationsModalContent() {
           }}
         />
       </label>
-      <div className="actions">
+      <div className="actions custom-affirmation-actions">
         <Button
           variant="outline"
           disabled={trimmedDraft.length < 5 && !isDraftPreparing && !isDraftPlaying}
