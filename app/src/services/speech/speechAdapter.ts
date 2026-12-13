@@ -1,4 +1,8 @@
 import { getCuratedAffirmationAudioUrl } from '../../domain/affirmations';
+import {
+  ensureCustomVoiceAudioUrl,
+  getCachedCustomVoiceUrlSync,
+} from './customVoiceCache';
 
 export type SpeechErrorCode =
   | 'not-allowed'
@@ -66,6 +70,8 @@ export const COACH_PROMPTS: Record<CoachPromptKey, { url: string; fallbackText: 
 };
 
 export interface TtsCallbacks {
+  /** Fired synchronously when custom voice synthesis is being fetched/generated before audio starts */
+  onPreparing?: () => void;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: () => void;
@@ -77,6 +83,10 @@ export interface TtsAdapter {
   isSpeaking(): boolean;
   speak(text: string, callbacks?: TtsCallbacks): boolean;
   speakCoachPrompt?(prompt: CoachPromptKey, callbacks?: TtsCallbacks): boolean;
+  /** Synchronously primes browser SpeechSynthesis during a direct tap gesture (iOS Safari custom TTS) */
+  primeSynthesisForGesture?(): void;
+  /** Synchronously unlocks the shared HTMLAudioElement inside a tap gesture before async `/api/tts` resolves */
+  primeAudioForGesture?(): void;
   cancel(): void;
 }
 
@@ -696,9 +706,32 @@ export function createWebTtsAdapter(): TtsAdapter {
       playToken += 1;
       const token = playToken;
 
+      // 1. Pre-generated bundled Kokoro-82M af_heart MP3 for curated affirmations
       const clipUrl = getCuratedAffirmationAudioUrl(text);
       if (clipUrl) {
         return playClipOnSharedAudio(clipUrl, text, token, callbacks);
+      }
+
+      // 2. Already-cached custom Kokoro-82M af_heart clip (instant synchronous playback!)
+      const cachedCustomUrl = getCachedCustomVoiceUrlSync(text);
+      if (cachedCustomUrl) {
+        return playClipOnSharedAudio(cachedCustomUrl, text, token, callbacks);
+      }
+
+      // 3. Synthesize custom affirmation once via `/api/tts` (Kokoro-82M af_heart, cached in IndexedDB)
+      //    and gracefully fall back to browser/OS voice only if offline or unconfigured.
+      if (typeof Audio !== 'undefined' && import.meta.env.MODE !== 'test') {
+        speaking = true;
+        callbacks?.onPreparing?.();
+        void ensureCustomVoiceAudioUrl(text).then((customUrl) => {
+          if (playToken !== token) return;
+          if (customUrl) {
+            playClipOnSharedAudio(customUrl, text, token, callbacks);
+          } else {
+            speakWithSynthesis(text, token, callbacks);
+          }
+        });
+        return true;
       }
 
       return speakWithSynthesis(text, token, callbacks);
@@ -711,6 +744,37 @@ export function createWebTtsAdapter(): TtsAdapter {
       const token = playToken;
 
       return playClipOnSharedAudio(spec.url, spec.fallbackText, token, callbacks);
+    },
+    primeSynthesisForGesture() {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.getVoices();
+        const primer = new SpeechSynthesisUtterance(' ');
+        primer.volume = 0;
+        primer.rate = 2;
+        window.speechSynthesis.speak(primer);
+      } catch {
+        // Ignore browsers that restrict priming
+      }
+    },
+    primeAudioForGesture() {
+      const audio = getSharedAudio();
+      if (!audio || activeClipUrl) return;
+      try {
+        // Tiny 1-sample silent WAV data URI unlocks the shared HTMLAudioElement on iOS Safari
+        audio.src =
+          'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          void p
+            .then(() => {
+              if (!speaking) audio.pause();
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Ignore unlock errors
+      }
     },
     cancel() {
       playToken += 1;

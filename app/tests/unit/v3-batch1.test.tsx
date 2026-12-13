@@ -34,11 +34,13 @@ describe('V3 Batch 1 — Grounded 60-quote library, tone engine, migration & cir
       const forIntention = GROUNDED_AFFIRMATION_LIBRARY.filter((a) => a.intention === intention);
       expect(forIntention).toHaveLength(12);
 
-      // Every tone has 3 curated lines per intention and at least 1 bundled Kokoro human voice clip
+      // Every tone has 3 curated lines per intention and ALL 60/60 lines have bundled Kokoro af_heart MP3s
       for (const tone of AFFIRMATION_TONES) {
         const toneLines = forIntention.filter((a) => a.tone === tone.id);
         expect(toneLines).toHaveLength(3);
-        expect(toneLines.some((a) => Boolean(a.audioUrl))).toBe(true);
+        for (const line of toneLines) {
+          expect(line.audioUrl).toMatch(/^\/audio\/affirmations\/[a-z-]+-([1-9]|1[0-2])\.mp3$/);
+        }
       }
 
       // All 25 original Kokoro-voiced affirmations still resolve 1:1 to MP3 paths

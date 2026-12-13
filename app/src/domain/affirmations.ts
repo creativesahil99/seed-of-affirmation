@@ -95,11 +95,67 @@ const INTENTION_SLUGS: Record<IntentionKey, string> = {
   'Personal growth': 'personal-growth',
 };
 
+/**
+ * Extended 35 grounded affirmations (7 per intention) also backed 1:1 by pre-generated
+ * Apache-2.0 Kokoro-82M `af_heart` MP3s at `/audio/affirmations/{slug}-{6..12}.mp3`.
+ * Together with AFFIRMATION_SETS (1..5), all 60/60 built-in affirmations share the exact same voice.
+ */
+const EXTENDED_AUDIO_SETS: Record<IntentionKey, readonly string[]> = {
+  'Self-love': [
+    'I can offer myself the same patience I give someone I care about.',
+    'I speak to myself with honesty and warmth today.',
+    'My worth does not depend on getting everything perfect.',
+    'Kindness toward myself starts right now.',
+    'I choose to be a steady ally to myself.',
+    'I honor my boundaries without guilt or apology.',
+    'I stand firmly in my own dignity today.',
+  ],
+  Confidence: [
+    'I do not need every answer to begin calmly.',
+    'I have navigated hard days before, and I can meet today.',
+    'Preparedness and patience build steady confidence in me.',
+    'One clear step is enough for now.',
+    'I am steady, capable, and present.',
+    'I bring thoughtful clarity wherever I show up today.',
+    'I meet uncertainty with calm resolve.',
+  ],
+  Gratitude: [
+    'Even an ordinary day holds small moments worth noticing.',
+    'I thank the quiet efforts that brought me this far.',
+    'I celebrate the good I see in myself and others.',
+    'There is something good within this hour.',
+    'I pause to notice what is already enough.',
+    'I choose to lead today with a thankful, open heart.',
+    'I value what is in my hands right now.',
+  ],
+  'Inner peace': [
+    'In this single breath, I have enough steadiness to begin.',
+    'I can slow my pace without losing my way.',
+    'I carry calm clarity into whatever today brings.',
+    'Slow breath. Clear mind. Calm step.',
+    'Peace begins with what I choose to let go.',
+    'I place my energy in what is mine to shape, and gently release the rest.',
+    'Outside noise does not decide my inner steadiness.',
+  ],
+  'Personal growth': [
+    'Small, honest steps are still real movement forward.',
+    'Curiosity helps me grow more than criticism ever could.',
+    'Today is a fresh chance to practice who I want to be.',
+    'Consistency matters more than intensity.',
+    'Every practice plants a stronger root.',
+    'I stay committed to steady progress over perfection.',
+    'I turn daily reflection into lasting quiet strength.',
+  ],
+};
+
 const QUOTE_TO_AUDIO_CLIP = new Map<string, string>();
 for (const intention of INTENTION_KEYS) {
   const slug = INTENTION_SLUGS[intention];
   AFFIRMATION_SETS[intention].forEach((quote, idx) => {
     QUOTE_TO_AUDIO_CLIP.set(quote, `/audio/affirmations/${slug}-${idx + 1}.mp3`);
+  });
+  EXTENDED_AUDIO_SETS[intention].forEach((quote, idx) => {
+    QUOTE_TO_AUDIO_CLIP.set(quote, `/audio/affirmations/${slug}-${idx + 6}.mp3`);
   });
 }
 

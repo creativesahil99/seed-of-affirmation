@@ -1,0 +1,166 @@
+import { openDB, type IDBPDatabase } from 'idb';
+
+const DB_NAME = 'seed-custom-voice-cache-v1';
+const STORE_NAME = 'clips';
+const DB_VERSION = 1;
+const VOICE_ID = 'af_heart';
+const TTS_ENDPOINT = '/api/tts';
+
+interface CachedClipRecord {
+  key: string;
+  blob: Blob;
+  contentType: string;
+  voice: string;
+  createdAtIso: string;
+}
+
+const memoryUrls = new Map<string, string>();
+const inFlightRequests = new Map<string, Promise<string | null>>();
+
+let dbPromise: Promise<IDBPDatabase> | null = null;
+
+function getDb(): Promise<IDBPDatabase> | null {
+  if (typeof window === 'undefined' || typeof indexedDB === 'undefined') return null;
+  if (!dbPromise) {
+    dbPromise = openDB(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'key' });
+        }
+      },
+    }).catch(() => {
+      dbPromise = null;
+      throw new Error('IndexedDB unavailable');
+    });
+  }
+  return dbPromise;
+}
+
+export function normalizeCustomVoiceKey(text: string): string {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  return `${VOICE_ID}::${cleaned.toLowerCase()}`;
+}
+
+function registerMemoryUrl(key: string, blob: Blob): string | null {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
+  const existing = memoryUrls.get(key);
+  if (existing) return existing;
+  const url = URL.createObjectURL(blob);
+  memoryUrls.set(key, url);
+  return url;
+}
+
+/**
+ * Synchronous lookup for an already-hydrated custom Kokoro `af_heart` clip URL,
+ * allowing zero-latency playback directly inside iOS Safari tap gestures & Auto-Flow rounds.
+ */
+export function getCachedCustomVoiceUrlSync(text: string): string | null {
+  const key = normalizeCustomVoiceKey(text);
+  return memoryUrls.get(key) ?? null;
+}
+
+/**
+ * Checks IndexedDB first (100% offline), then calls `/api/tts` (Kokoro-82M `af_heart`)
+ * once to synthesize and permanently cache the clip locally on this device.
+ * Returns null gracefully when offline or when `/api/tts` is unconfigured.
+ */
+export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | null> {
+  if (import.meta.env.MODE === 'test') return null;
+  const cleanText = text.replace(/\s+/g, ' ').trim().slice(0, 140);
+  if (cleanText.length < 3) return null;
+
+  const key = normalizeCustomVoiceKey(cleanText);
+  const inMem = memoryUrls.get(key);
+  if (inMem) return inMem;
+
+  const pending = inFlightRequests.get(key);
+  if (pending) return pending;
+
+  const task = (async (): Promise<string | null> => {
+    // 1. Check permanent IndexedDB cache first (works 100% offline)
+    try {
+      const db = await getDb();
+      if (db) {
+        const record = (await db.get(STORE_NAME, key)) as CachedClipRecord | undefined;
+        if (record?.blob) {
+          const url = registerMemoryUrl(key, record.blob);
+          if (url) return url;
+        }
+      }
+    } catch {
+      // Proceed to network synthesis if IndexedDB is blocked (e.g. private browsing restrictions)
+    }
+
+    // 2. Request exact Kokoro-82M `af_heart` synthesis from `/api/tts`
+    if (typeof fetch === 'undefined') return null;
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 25_000) : null;
+      try {
+        const res = await fetch(TTS_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: cleanText, voice: VOICE_ID, speed: 0.88 }),
+          signal: controller?.signal,
+        });
+        if (!res.ok) return null;
+        const contentType = res.headers.get('content-type') || 'audio/mpeg';
+        if (!contentType.startsWith('audio/')) return null;
+        const blob = await res.blob();
+        if (!blob || blob.size < 256) return null;
+
+        // Persist permanently to IndexedDB so future plays & rounds 2..5 work offline in 0ms
+        try {
+          const db = await getDb();
+          if (db) {
+            const record: CachedClipRecord = {
+              key,
+              blob,
+              contentType,
+              voice: VOICE_ID,
+              createdAtIso: new Date().toISOString(),
+            };
+            await db.put(STORE_NAME, record);
+          }
+        } catch {
+          // Non-fatal: still keep in memory for this session
+        }
+
+        return registerMemoryUrl(key, blob);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch {
+      return null;
+    }
+  })();
+
+  inFlightRequests.set(key, task);
+  try {
+    return await task;
+  } finally {
+    inFlightRequests.delete(key);
+  }
+}
+
+/**
+ * Pre-hydrates all saved custom affirmation clips from IndexedDB into memory on startup
+ * so they play with zero latency inside tap gestures and iOS Safari Auto-Flow.
+ */
+export async function prewarmSavedCustomVoices(texts: readonly string[]): Promise<void> {
+  if (import.meta.env.MODE === 'test' || texts.length === 0) return;
+  try {
+    const db = await getDb();
+    if (!db) return;
+    for (const text of texts) {
+      const key = normalizeCustomVoiceKey(text);
+      if (memoryUrls.has(key)) continue;
+      const record = (await db.get(STORE_NAME, key)) as CachedClipRecord | undefined;
+      if (record?.blob) {
+        registerMemoryUrl(key, record.blob);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}

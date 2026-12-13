@@ -24,5 +24,6 @@ app/ios/DerivedData/
 coverage/
 playwright-report/
 test-results/
+app/.kokoro-local-cache/
 *.log
 .DS_Store

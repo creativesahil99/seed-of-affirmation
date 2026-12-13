@@ -46,10 +46,10 @@ describe('Phase 09 Release & Final QA automated readiness checks', () => {
     expect(appTsx).toContain('import.meta.env.DEV ? <DevTools /> : null');
   });
 
-  it('bundles all 25 local Kokoro-82M affirmation MP3 voice clips inside public/audio/affirmations', () => {
+  it('bundles all 60 local Kokoro-82M affirmation MP3 voice clips inside public/audio/affirmations', () => {
     const dir = path.resolve(process.cwd(), 'public/audio/affirmations');
     const mp3s = fs.readdirSync(dir).filter((f) => f.endsWith('.mp3'));
-    expect(mp3s).toHaveLength(25);
+    expect(mp3s).toHaveLength(60);
     for (const fileName of mp3s) {
       const fullPath = path.join(dir, fileName);
       expect(fs.statSync(fullPath).size).toBeGreaterThan(2000);

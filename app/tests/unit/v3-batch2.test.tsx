@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFreshState } from '../../src/domain/migration';
+import { AppModals } from '../../src/features/modals/AppModals';
 import { RitualScreen } from '../../src/features/ritual/RitualScreen';
 import {
   configureMediaAdapters,
@@ -223,5 +224,101 @@ describe('V3 Batch 2 — Hands-Free Auto · Listen, Soft Crystal Chimes & Minima
 
     expect(input).toHaveValue('calm focus before my presentation');
     expect(document.activeElement).toBe(input);
+  });
+
+  it('surfaces Use custom affirmation beside Try another line and recites custom text in Auto-Flow', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    const spokenLines: string[] = [];
+    const customTts: TtsAdapter = {
+      kind: 'simulated',
+      isSupported: () => true,
+      isSpeaking: () => false,
+      speak: (text, cb) => {
+        spokenLines.push(text);
+        cb?.onStart?.();
+        return true;
+      },
+      cancel: () => {},
+    };
+    configureMediaAdapters({ tts: customTts });
+
+    useAppStore.setState((s) => ({
+      data: {
+        ...s.data,
+        ritualTourSeen: true,
+        skipDndTip: true,
+        coachIntroEnabled: false,
+        customAffirmationsUnlocked: true,
+      },
+    }));
+    useAppStore.getState().beginRitual(false);
+
+    render(<RitualScreen />);
+    const customBtn = screen.getByRole('button', { name: /use custom affirmation/i });
+    expect(customBtn).toBeInTheDocument();
+    await user.click(customBtn);
+    expect(useAppStore.getState().modal).toEqual({ type: 'customAffirmations' });
+
+    // Select custom affirmation and start Auto-Flow -> voice recites exact custom sentence
+    useAppStore.getState().selectCustomAffirmationForToday('I am becoming the best version of myself.');
+    expect(useAppStore.getState().data.draft?.quote).toBe('I am becoming the best version of myself.');
+    expect(useAppStore.getState().data.draft?.quoteSource).toBe('custom');
+
+    useAppStore.getState().startAutoFlow();
+    expect(spokenLines).toContain('I am becoming the best version of myself.');
+  });
+
+  it('shows botanical loader while custom voice is crafting, transitions to playing, and clears cleanly', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    let activeCb: TtsCallbacks | undefined;
+    const asyncTts: TtsAdapter = {
+      kind: 'simulated',
+      isSupported: () => true,
+      isSpeaking: () => Boolean(activeCb),
+      speak: (_text, cb) => {
+        activeCb = cb;
+        cb?.onPreparing?.();
+        return true;
+      },
+      cancel: () => {
+        activeCb = undefined;
+      },
+    };
+    configureMediaAdapters({ tts: asyncTts });
+
+    useAppStore.setState((s) => ({
+      data: {
+        ...s.data,
+        customAffirmationsUnlocked: true,
+      },
+      modal: { type: 'customAffirmations' },
+    }));
+
+    render(<AppModals />);
+    const input = screen.getByPlaceholderText(/i trust my calm voice/i);
+    await user.type(input, 'I am calm and ready');
+    await user.click(screen.getByRole('button', { name: /preview voice/i }));
+
+    // Immediately shows botanical preparing loader while /api/tts synthesizes
+    const loader = screen.getByTestId('custom-voice-loader');
+    expect(loader).toHaveTextContent(/crafting your calm voice/i);
+    expect(screen.getByRole('button', { name: /preparing/i })).toBeInTheDocument();
+
+    // Transitions cleanly into playing state when audio begins
+    act(() => {
+      activeCb?.onStart?.();
+    });
+    expect(screen.getByTestId('custom-voice-loader')).toHaveTextContent(
+      /playing in calm studio voice/i
+    );
+    expect(screen.getByRole('button', { name: /stop voice/i })).toBeInTheDocument();
+
+    // Dismisses loader once playback completes
+    act(() => {
+      activeCb?.onEnd?.();
+    });
+    expect(screen.queryByTestId('custom-voice-loader')).not.toBeInTheDocument();
   });
 });

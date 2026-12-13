@@ -3,8 +3,17 @@
   command = "npm run build"
   publish = "dist"
 
+[functions]
+  directory = "netlify/functions"
+
 [build.environment]
   NODE_VERSION = "22"
+
+# Route custom Kokoro-82M TTS synthesis to serverless function before SPA fallback
+[[redirects]]
+  from = "/api/tts"
+  to = "/.netlify/functions/tts"
+  status = 200
 
 # Preserve standalone static routes (like /privacy.html) while falling back SPA routes to index.html
 [[redirects]]

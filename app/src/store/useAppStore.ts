@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { getCuratedAffirmationAudioUrl } from '../domain/affirmations';
+import { validateCustomAffirmationText } from '../domain/customAffirmationSafety';
 import {
   formatLocalDateKey,
   getEffectiveDate,
@@ -73,6 +75,10 @@ import {
   parseViewFromLocation,
   syncLocationToView,
 } from '../services/navigation/router';
+import {
+  ensureCustomVoiceAudioUrl,
+  prewarmSavedCustomVoices,
+} from '../services/speech/customVoiceCache';
 import {
   createWebSpeechAdapter,
   createWebTtsAdapter,
@@ -223,6 +229,8 @@ export interface AppStore {
   speechStatus: string;
   listening: boolean;
   speakingTts: boolean;
+  preparingVoice: boolean;
+  previewingVoiceText: string | null;
   repPulse: number;
   monthShift: number;
   waterAnimation: boolean;
@@ -482,12 +490,23 @@ export const useAppStore = create<AppStore>((set, get) => {
     }
 
     const started = ttsAdapter.speak(quote, {
+      onPreparing: () => {
+        if (autoFlowToken !== token) return;
+        set({ preparingVoice: true });
+      },
       onStart: () => {
         if (autoFlowToken !== token) return;
         ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+        set({ preparingVoice: false });
       },
-      onEnd: enterMentalRepeatPause,
-      onError: enterMentalRepeatPause,
+      onEnd: () => {
+        set({ preparingVoice: false });
+        enterMentalRepeatPause();
+      },
+      onError: () => {
+        set({ preparingVoice: false });
+        enterMentalRepeatPause();
+      },
     });
 
     if (!started) {
@@ -683,6 +702,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     speechStatus: '',
     listening: false,
     speakingTts: false,
+    preparingVoice: false,
+    previewingVoiceText: null,
     repPulse: 0,
     monthShift: 0,
     waterAnimation: false,
@@ -732,6 +753,9 @@ export const useAppStore = create<AppStore>((set, get) => {
         cloudConfigured: authAdapter.mode === 'firebase' || cloudSyncAdapter.enabled,
         syncState: authAdapter.mode === 'firebase' ? 'idle' : 'local',
       });
+      if (result.state.customAffirmations.length > 0) {
+        void prewarmSavedCustomVoices(result.state.customAffirmations.map((c) => c.text));
+      }
 
       if (result.migratedFromLegacy) {
         get().showToast('Your existing local garden was preserved and migrated.');
@@ -1035,7 +1059,12 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     openModal: (modal) => set({ modal }),
-    closeModal: () => set({ modal: null }),
+    closeModal: () => {
+      if (get().previewingVoiceText || get().preparingVoice) {
+        get().stopTts();
+      }
+      set({ modal: null });
+    },
 
     showToast: (message) => {
       set({ toastMessage: message });
@@ -1378,6 +1407,18 @@ export const useAppStore = create<AppStore>((set, get) => {
       };
       persistState(nextData);
 
+      const activeQuote = getRitualQuote(
+        nextData.draft!.intention,
+        nextData.draft!.n,
+        nextData.draft!.quote ?? nextData.draft!.quotes
+      );
+      if (!getCuratedAffirmationAudioUrl(activeQuote)) {
+        // Custom or extended line: unlock sharedAudio (for Kokoro `/api/tts` clip) + SpeechSynthesis fallback
+        ttsAdapter.primeAudioForGesture?.();
+        ttsAdapter.primeSynthesisForGesture?.();
+        void ensureCustomVoiceAudioUrl(activeQuote);
+      }
+
       const shouldPlayCoachIntro = nextData.coachIntroEnabled && nextData.draft!.n === 0;
       set({
         data: nextData,
@@ -1433,6 +1474,7 @@ export const useAppStore = create<AppStore>((set, get) => {
           autoFlowActive: false,
           autoFlowPhase: 'idle',
           speakingTts: false,
+          preparingVoice: false,
           voiceState: 'idle',
           speechStatus: '',
         });
@@ -1650,13 +1692,15 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     stopTts: () => {
-      const wasSpeaking = get().speakingTts || ttsAdapter.isSpeaking();
+      const wasSpeaking = get().speakingTts || get().preparingVoice || ttsAdapter.isSpeaking();
       ttsAdapter.cancel();
       if (wasSpeaking) {
         ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
       }
       set((s) => ({
         speakingTts: false,
+        preparingVoice: false,
+        previewingVoiceText: null,
         voiceState: s.voiceState === 'speaking_tts' ? 'idle' : s.voiceState,
       }));
     },
@@ -1708,10 +1752,22 @@ export const useAppStore = create<AppStore>((set, get) => {
         data.draft.n,
         data.draft.quote ?? data.draft.quotes
       );
+      let isPreparing = false;
       const started = ttsAdapter.speak(quote, {
+        onPreparing: () => {
+          isPreparing = true;
+          ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
+          set({
+            preparingVoice: true,
+            speakingTts: false,
+            voiceState: 'speaking_tts',
+            speechStatus: 'Crafting your calm voice…',
+          });
+        },
         onStart: () => {
           ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
           set({
+            preparingVoice: false,
             speakingTts: true,
             voiceState: 'speaking_tts',
             speechStatus: 'Listen, then repeat in your own voice.',
@@ -1720,6 +1776,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         onEnd: () => {
           ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
           set((s) => ({
+            preparingVoice: false,
             speakingTts: false,
             voiceState: s.voiceState === 'speaking_tts' ? 'idle' : s.voiceState,
             speechStatus: 'Your turn — tap the mic to speak, or count manually.',
@@ -1728,6 +1785,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         onError: () => {
           ttsGuardUntilMs = Date.now() + TTS_QUIESCENCE_MS;
           set({
+            preparingVoice: false,
             speakingTts: false,
             voiceState: 'idle',
             speechStatus: 'Audio playback ended. Tap the mic or count manually.',
@@ -1735,14 +1793,15 @@ export const useAppStore = create<AppStore>((set, get) => {
         },
       });
 
-      if (started) {
+      if (started && !isPreparing) {
         ttsGuardUntilMs = Number.MAX_SAFE_INTEGER;
         set({
+          preparingVoice: false,
           speakingTts: true,
           voiceState: 'speaking_tts',
           speechStatus: 'Listen, then repeat in your own voice.',
         });
-      } else {
+      } else if (!started) {
         showToast('Audio playback is unavailable.');
       }
     },
@@ -1963,10 +2022,6 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     unlockCustomAffirmations: async () => {
       const { data, showToast } = get();
-      if (data.plants.length === 0) {
-        showToast('Grow your first plant first, then unlock Custom Affirmations anytime.');
-        return false;
-      }
       const res = await purchaseAdapter.purchaseCustomAffirmationsTest();
       if (!res.ok) {
         showToast(res.message);
@@ -1989,6 +2044,11 @@ export const useAppStore = create<AppStore>((set, get) => {
         showToast('Please write a short positive sentence (at least 5 characters).');
         return false;
       }
+      const safety = validateCustomAffirmationText(cleaned);
+      if (!safety.allowed) {
+        showToast(safety.message ?? 'Please rephrase with gentle, respectful words.');
+        return false;
+      }
       if (!data.customAffirmationsUnlocked) {
         showToast('Unlock Custom Affirmations first to save your own words.');
         return false;
@@ -2009,7 +2069,15 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
 
     deleteCustomAffirmation: (id) => {
-      const { data, showToast } = get();
+      const { data, previewingVoiceText, stopTts, showToast } = get();
+      const target = data.customAffirmations.find((item) => item.id === id);
+      if (
+        target &&
+        previewingVoiceText &&
+        previewingVoiceText.toLowerCase() === target.text.trim().toLowerCase()
+      ) {
+        stopTts();
+      }
       const nextData: AppStateV2 = {
         ...data,
         customAffirmations: data.customAffirmations.filter((item) => item.id !== id),
@@ -2022,14 +2090,58 @@ export const useAppStore = create<AppStore>((set, get) => {
     previewVoiceText: (rawText) => {
       const text = rawText.trim();
       if (!text) return;
+      const safety = validateCustomAffirmationText(text);
+      if (!safety.allowed) {
+        get().stopTts();
+        get().showToast(safety.message ?? 'Please rephrase with gentle, respectful words.');
+        return;
+      }
       get().stopMic();
       ttsAdapter.cancel();
+      if (!getCuratedAffirmationAudioUrl(text)) {
+        ttsAdapter.primeAudioForGesture?.();
+      }
+      let isPreparing = false;
       const started = ttsAdapter.speak(text, {
-        onStart: () => set({ speakingTts: true }),
-        onEnd: () => set({ speakingTts: false }),
-        onError: () => set({ speakingTts: false }),
+        onPreparing: () => {
+          isPreparing = true;
+          set({
+            preparingVoice: true,
+            speakingTts: false,
+            previewingVoiceText: text,
+          });
+        },
+        onStart: () =>
+          set({
+            preparingVoice: false,
+            speakingTts: true,
+            previewingVoiceText: text,
+          }),
+        onEnd: () =>
+          set({
+            preparingVoice: false,
+            speakingTts: false,
+            previewingVoiceText: null,
+          }),
+        onError: () =>
+          set({
+            preparingVoice: false,
+            speakingTts: false,
+            previewingVoiceText: null,
+          }),
       });
-      if (!started) {
+      if (started && !isPreparing) {
+        set({
+          preparingVoice: false,
+          speakingTts: true,
+          previewingVoiceText: text,
+        });
+      } else if (!started) {
+        set({
+          preparingVoice: false,
+          speakingTts: false,
+          previewingVoiceText: null,
+        });
         get().showToast('Voice preview is unavailable in this browser.');
       }
     },
@@ -2037,15 +2149,25 @@ export const useAppStore = create<AppStore>((set, get) => {
     selectCustomAffirmationForToday: (text) => {
       const clean = text.trim();
       if (!clean) return;
-      const { data } = get();
+      const safety = validateCustomAffirmationText(clean);
+      if (!safety.allowed) {
+        get().showToast(safety.message ?? 'Please rephrase with gentle, respectful words.');
+        return;
+      }
+      const { data, stopAutoFlow, stopGuidedSession, stopMic, stopTts, showToast } = get();
+      stopAutoFlow();
+      stopGuidedSession();
+      stopMic();
+      stopTts();
       const todayKey = getTodayKey(data);
+      const existingSameDay = data.draft && data.draft.day === todayKey ? data.draft : null;
       const nextData: AppStateV2 = {
         ...data,
         started: true,
         onboardingCompleted: true,
         draft:
-          data.draft && data.draft.day === todayKey
-            ? { ...data.draft, quote: clean, quotes: undefined, quoteSource: 'custom' }
+          existingSameDay && existingSameDay.n < TOTAL_REPETITIONS
+            ? { ...existingSameDay, quote: clean, quotes: undefined, quoteSource: 'custom' }
             : {
                 day: todayKey,
                 n: 0,
@@ -2063,7 +2185,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       });
       persistState(nextData);
       get().navigate('ritual');
-      get().showToast('Your custom affirmation is ready for today’s ritual.');
+      // Synthesize & cache the exact Kokoro af_heart clip in IndexedDB right away
+      void ensureCustomVoiceAudioUrl(clean);
+      showToast('Your custom affirmation is ready for today’s ritual.');
     },
 
     unlockSimulatedExpansion: async () => {

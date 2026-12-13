@@ -1,12 +1,20 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { Modal } from '../../components/Modal';
 import { AFFIRMATION_SETS, getAffirmationOrigin } from '../../domain/affirmations';
+import {
+  validateCustomAffirmationText,
+  type AffirmationSafetyResult,
+} from '../../domain/customAffirmationSafety';
 import { getEffectiveDateKey } from '../../domain/calendar';
 import { isTodayComplete, pickDailyAffirmation } from '../../domain/ritual';
+import { TRANSITIONS } from '../../motion/tokens';
 import { buildCalmReminderNotificationPayload } from '../../services/native/nativeNotificationsAdapter';
 import { useAppStore } from '../../store/useAppStore';
+
+const IS_TEST_ENV = import.meta.env.MODE === 'test';
 
 function AccountModalContent() {
   const data = useAppStore((s) => s.data);
@@ -391,20 +399,33 @@ function DndPrepModalContent() {
 function CustomAffirmationsModalContent() {
   const data = useAppStore((s) => s.data);
   const speakingTts = useAppStore((s) => s.speakingTts);
+  const preparingVoice = useAppStore((s) => s.preparingVoice);
+  const previewingVoiceText = useAppStore((s) => s.previewingVoiceText);
   const getCustomAffirmationsProduct = useAppStore((s) => s.getCustomAffirmationsProduct);
   const unlockCustomAffirmations = useAppStore((s) => s.unlockCustomAffirmations);
   const restoreExpansionPurchases = useAppStore((s) => s.restoreExpansionPurchases);
   const addCustomAffirmation = useAppStore((s) => s.addCustomAffirmation);
   const deleteCustomAffirmation = useAppStore((s) => s.deleteCustomAffirmation);
   const previewVoiceText = useAppStore((s) => s.previewVoiceText);
+  const stopTts = useAppStore((s) => s.stopTts);
   const selectCustomAffirmationForToday = useAppStore((s) => s.selectCustomAffirmationForToday);
   const closeModal = useAppStore((s) => s.closeModal);
 
   const [draftText, setDraftText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [guardAlert, setGuardAlert] = useState<AffirmationSafetyResult | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  const trimmedDraft = draftText.trim();
+  const isDraftTarget =
+    previewingVoiceText !== null &&
+    trimmedDraft.length > 0 &&
+    previewingVoiceText.toLowerCase() === trimmedDraft.toLowerCase();
+  const isDraftPreparing = preparingVoice && isDraftTarget;
+  const isDraftPlaying = speakingTts && isDraftTarget;
+  const showVoiceStatusCard = preparingVoice || (speakingTts && previewingVoiceText !== null);
 
   const product = getCustomAffirmationsProduct();
-  const hasFirstPlant = data.plants.length > 0;
 
   if (!data.customAffirmationsUnlocked) {
     return (
@@ -412,24 +433,18 @@ function CustomAffirmationsModalContent() {
         <div className="eyebrow">Your own words</div>
         <h2 className="mt">Custom Affirmations</h2>
         <p className="mt">
-          Write your own personal affirmations, hear the calm voice speak them aloud, save them to
-          your private library, and practice them anytime in your 5-repetition guided ritual.
+          Write your own personal affirmations, hear the same calm voice speak them aloud, save them
+          to your private library, and practice them anytime in your 5-repetition ritual.
         </p>
         <div className="mt">
           <h1 style={{ margin: 0 }}>{product.displayPrice}</h1>
           <p className="small">One-time unlock · {product.channelLabel}</p>
         </div>
-        {!hasFirstPlant ? (
-          <p className="small mt">
-            Grow your first free plant first — Custom Affirmations unlocks right after your first
-            bloom!
-          </p>
-        ) : null}
         <div className="stack mt">
           <Button
             variant="blue"
             fullWidth
-            disabled={!hasFirstPlant || busy}
+            disabled={busy}
             onClick={async () => {
               setBusy(true);
               try {
@@ -439,9 +454,7 @@ function CustomAffirmationsModalContent() {
               }
             }}
           >
-            {hasFirstPlant
-              ? 'Unlock Custom Affirmations · $2 sandbox'
-              : 'Available after your first plant'}
+            {busy ? 'Unlocking…' : 'Unlock Custom Affirmations · $2 sandbox'}
           </Button>
           <Button
             variant="outline"
@@ -480,70 +493,299 @@ function CustomAffirmationsModalContent() {
           maxLength={140}
           placeholder="e.g. I trust my calm voice and quiet focus today."
           value={draftText}
-          onChange={(e) => setDraftText(e.target.value)}
+          aria-invalid={guardAlert ? 'true' : undefined}
+          onChange={(e) => {
+            setDraftText(e.target.value);
+            if (guardAlert) setGuardAlert(null);
+          }}
         />
       </label>
       <div className="actions">
         <Button
           variant="outline"
-          disabled={draftText.trim().length < 5}
-          onClick={() => previewVoiceText(draftText)}
+          disabled={trimmedDraft.length < 5 && !isDraftPreparing && !isDraftPlaying}
+          aria-busy={isDraftPreparing}
+          onClick={() => {
+            if (isDraftPreparing || isDraftPlaying) {
+              stopTts();
+              return;
+            }
+            const safety = validateCustomAffirmationText(trimmedDraft);
+            if (!safety.allowed) {
+              stopTts();
+              setGuardAlert(safety);
+              return;
+            }
+            setGuardAlert(null);
+            previewVoiceText(trimmedDraft);
+          }}
         >
-          <Icon name="sound" /> {speakingTts ? 'Playing…' : 'Preview voice'}
+          {isDraftPreparing ? (
+            <>
+              <span className="voice-prep-spinner" aria-hidden="true" /> Preparing…
+            </>
+          ) : isDraftPlaying ? (
+            <>
+              <Icon name="pause" /> Stop voice
+            </>
+          ) : (
+            <>
+              <Icon name="sound" /> Preview voice
+            </>
+          )}
         </Button>
         <Button
           variant="blue"
-          disabled={draftText.trim().length < 5}
+          disabled={trimmedDraft.length < 5}
           onClick={() => {
-            if (addCustomAffirmation(draftText)) {
+            const safety = validateCustomAffirmationText(trimmedDraft);
+            if (!safety.allowed) {
+              stopTts();
+              setGuardAlert(safety);
+              return;
+            }
+            setGuardAlert(null);
+            if (addCustomAffirmation(trimmedDraft)) {
               setDraftText('');
+              selectCustomAffirmationForToday(trimmedDraft);
             }
           }}
         >
-          Save affirmation
+          Save &amp; practice now
         </Button>
       </div>
+
+      {guardAlert && !guardAlert.allowed ? (
+        <div
+          className="voice-guard-card"
+          role="alert"
+          data-testid="custom-affirmation-guard"
+        >
+          <div className="voice-guard-icon" aria-hidden="true">
+            <Icon name="garden" />
+          </div>
+          <div className="voice-guard-copy">
+            <strong>{guardAlert.title}</strong>
+            <p className="small">{guardAlert.message}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {IS_TEST_ENV ? (
+        showVoiceStatusCard ? (
+          <div
+            className={`voice-prep-card ${preparingVoice ? 'is-preparing' : 'is-playing'}`}
+            role="status"
+            aria-live="polite"
+            data-testid="custom-voice-loader"
+          >
+            <div className="voice-prep-row">
+              <div className="voice-prep-orb" aria-hidden="true">
+                {preparingVoice ? (
+                  <svg className="voice-prep-blossom" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="9" r="4.2" fill="#235B3C" opacity="0.92" />
+                    <circle cx="22.6" cy="13.8" r="4.2" fill="#3B7D56" opacity="0.88" />
+                    <circle cx="20.1" cy="21.6" r="4.2" fill="#235B3C" opacity="0.92" />
+                    <circle cx="11.9" cy="21.6" r="4.2" fill="#3B7D56" opacity="0.88" />
+                    <circle cx="9.4" cy="13.8" r="4.2" fill="#235B3C" opacity="0.92" />
+                    <circle cx="16" cy="16" r="3.4" fill="#F2C94C" />
+                  </svg>
+                ) : (
+                  <span className="ritual-wave">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                )}
+              </div>
+              <div className="voice-prep-copy">
+                <strong>
+                  {preparingVoice ? 'Crafting your calm voice…' : 'Playing in calm studio voice'}
+                </strong>
+                <span className="small">
+                  {preparingVoice
+                    ? 'Shaping your words in our studio voice — playback starts automatically.'
+                    : 'Saved on this device — replays start instantly.'}
+                </span>
+              </div>
+              <button type="button" className="voice-prep-cancel" onClick={stopTts}>
+                {preparingVoice ? 'Cancel' : 'Stop'}
+              </button>
+            </div>
+            {preparingVoice ? (
+              <div className="voice-prep-track" aria-hidden="true">
+                <div className="voice-prep-bar" />
+              </div>
+            ) : null}
+          </div>
+        ) : null
+      ) : (
+        <AnimatePresence initial={false}>
+          {showVoiceStatusCard ? (
+            <motion.div
+              key="custom-voice-loader"
+              className={`voice-prep-card ${preparingVoice ? 'is-preparing' : 'is-playing'}`}
+              role="status"
+              aria-live="polite"
+              data-testid="custom-voice-loader"
+              initial={{ opacity: 0, y: -6, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.985 }}
+              transition={TRANSITIONS.quoteSwap}
+            >
+              <div className="voice-prep-row">
+                <div className="voice-prep-orb" aria-hidden="true">
+                  {preparingVoice ? (
+                    <svg className="voice-prep-blossom" viewBox="0 0 32 32" fill="none">
+                      <circle cx="16" cy="9" r="4.2" fill="#235B3C" opacity="0.92" />
+                      <circle cx="22.6" cy="13.8" r="4.2" fill="#3B7D56" opacity="0.88" />
+                      <circle cx="20.1" cy="21.6" r="4.2" fill="#235B3C" opacity="0.92" />
+                      <circle cx="11.9" cy="21.6" r="4.2" fill="#3B7D56" opacity="0.88" />
+                      <circle cx="9.4" cy="13.8" r="4.2" fill="#235B3C" opacity="0.92" />
+                      <circle cx="16" cy="16" r="3.4" fill="#F2C94C" />
+                    </svg>
+                  ) : (
+                    <span className="ritual-wave">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  )}
+                </div>
+                <div className="voice-prep-copy">
+                  <strong>
+                    {preparingVoice ? 'Crafting your calm voice…' : 'Playing in calm studio voice'}
+                  </strong>
+                  <span className="small">
+                    {preparingVoice
+                      ? 'Shaping your words in our studio voice — playback starts automatically.'
+                      : 'Saved on this device — replays start instantly.'}
+                  </span>
+                </div>
+                <button type="button" className="voice-prep-cancel" onClick={stopTts}>
+                  {preparingVoice ? 'Cancel' : 'Stop'}
+                </button>
+              </div>
+              {preparingVoice ? (
+                <div className="voice-prep-track" aria-hidden="true">
+                  <div className="voice-prep-bar" />
+                </div>
+              ) : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      )}
 
       <div className="stack mt" style={{ maxHeight: '220px', overflowY: 'auto' }}>
         {data.customAffirmations.length === 0 ? (
           <p className="small">No saved custom affirmations yet. Write your first one above.</p>
         ) : (
-          data.customAffirmations.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                border: '1px solid var(--line)',
-                borderRadius: '12px',
-                padding: '10px 12px',
-                background: 'var(--cream)',
-              }}
-            >
-              <p style={{ margin: '0 0 8px', fontWeight: 600, color: 'var(--ink)' }}>
-                “{item.text}”
-              </p>
-              <div className="actions" style={{ marginTop: 0 }}>
-                <Button variant="outline" onClick={() => previewVoiceText(item.text)}>
-                  Listen
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => selectCustomAffirmationForToday(item.text)}
-                >
-                  Practice today
-                </Button>
-                <Button variant="text" onClick={() => deleteCustomAffirmation(item.id)}>
-                  Delete
-                </Button>
+          data.customAffirmations.map((item) => {
+            const isActiveToday =
+              data.draft?.quoteSource === 'custom' && data.draft?.quote === item.text;
+            const isItemTarget =
+              previewingVoiceText !== null &&
+              previewingVoiceText.toLowerCase() === item.text.trim().toLowerCase();
+            const isItemPreparing = preparingVoice && isItemTarget;
+            const isItemPlaying = speakingTts && isItemTarget;
+            const isConfirmingDelete = pendingDeleteId === item.id;
+            return (
+              <div
+                key={item.id}
+                style={{
+                  border: isConfirmingDelete
+                    ? '1.5px solid #df9b8e'
+                    : isActiveToday
+                      ? '1.5px solid var(--green)'
+                      : '1px solid var(--line)',
+                  borderRadius: '12px',
+                  padding: '10px 12px',
+                  background: isConfirmingDelete
+                    ? '#fff9f7'
+                    : isActiveToday
+                      ? 'var(--green-soft)'
+                      : 'var(--cream)',
+                }}
+              >
+                <p style={{ margin: '0 0 8px', fontWeight: 600, color: 'var(--ink)' }}>
+                  “{item.text}”
+                </p>
+                {isConfirmingDelete ? (
+                  <div
+                    className="custom-delete-confirm"
+                    role="region"
+                    aria-label="Confirm deletion"
+                    data-testid="custom-delete-confirm"
+                  >
+                    <span className="custom-delete-prompt">Delete this affirmation?</span>
+                    <div className="custom-delete-actions">
+                      <Button
+                        variant="outline"
+                        onClick={() => setPendingDeleteId(null)}
+                      >
+                        No, keep
+                      </Button>
+                      <button
+                        type="button"
+                        className="btn btn-soft-danger"
+                        onClick={() => {
+                          setPendingDeleteId(null);
+                          deleteCustomAffirmation(item.id);
+                        }}
+                      >
+                        Yes, delete
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="actions" style={{ marginTop: 0 }}>
+                    <Button
+                      variant="outline"
+                      aria-busy={isItemPreparing}
+                      onClick={() => {
+                        setPendingDeleteId(null);
+                        if (isItemPreparing || isItemPlaying) {
+                          stopTts();
+                        } else {
+                          previewVoiceText(item.text);
+                        }
+                      }}
+                    >
+                      {isItemPreparing ? (
+                        <>
+                          <span className="voice-prep-spinner" aria-hidden="true" /> Preparing…
+                        </>
+                      ) : isItemPlaying ? (
+                        <>
+                          <Icon name="pause" /> Stop
+                        </>
+                      ) : (
+                        'Listen'
+                      )}
+                    </Button>
+                    <Button
+                      variant={isActiveToday ? 'primary' : 'secondary'}
+                      onClick={() => {
+                        setPendingDeleteId(null);
+                        selectCustomAffirmationForToday(item.text);
+                      }}
+                    >
+                      {isActiveToday ? 'Active today ✓' : 'Practice today'}
+                    </Button>
+                    <Button
+                      variant="text"
+                      onClick={() => setPendingDeleteId(item.id)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                )}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
-      </div>
-
-      <div className="mt">
-        <Button variant="secondary" fullWidth onClick={closeModal}>
-          Done
-        </Button>
       </div>
     </>
   );
@@ -647,9 +889,11 @@ export function AppModals() {
             clinical, or mental-health treatment.
           </p>
           <p>
-            <strong>Voice &amp; audio:</strong> This app never records or stores raw audio. When you
-            opt in to voice recognition, your browser or operating system may send speech to its
-            recognition service. Silent manual counting is always available.
+            <strong>Voice &amp; audio:</strong> This app never records or stores raw microphone
+            audio. When you opt in to voice recognition, your browser or operating system may send
+            speech to its recognition service. When online custom voice synthesis is enabled, your
+            typed custom affirmation text is sent once to generate your calm voice clip and cached
+            locally on your device. Silent manual counting is always available.
           </p>
           <p>
             <strong>Virtual garden:</strong> Digital plants are symbolic rewards for your daily

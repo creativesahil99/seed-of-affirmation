@@ -33,6 +33,7 @@ export function RitualScreen() {
   const data = useAppStore((s) => s.data);
   const listening = useAppStore((s) => s.listening);
   const speakingTts = useAppStore((s) => s.speakingTts);
+  const preparingVoice = useAppStore((s) => s.preparingVoice);
   const autoFlowActive = useAppStore((s) => s.autoFlowActive);
   const autoFlowPhase = useAppStore((s) => s.autoFlowPhase);
   const guidedActive = useAppStore((s) => s.guidedActive);
@@ -99,6 +100,14 @@ export function RitualScreen() {
         );
       }
       if (autoFlowPhase === 'ai_voice') {
+        if (preparingVoice && data.sound) {
+          return (
+            <span className="ritual-v3-status active" data-testid="auto-flow-status">
+              <span className="voice-prep-spinner" aria-hidden="true" />
+              Crafting your calm voice…
+            </span>
+          );
+        }
         return !data.sound ? (
           <span className="ritual-v3-status muted" data-testid="auto-flow-status">
             <Icon name="soundOff" /> Muted · Read silently at your own pace
@@ -129,6 +138,14 @@ export function RitualScreen() {
           </span>
         );
       }
+    }
+
+    if (preparingVoice && data.sound) {
+      return (
+        <span className="ritual-v3-status active" aria-live="polite">
+          <span className="voice-prep-spinner" aria-hidden="true" /> Crafting your calm voice…
+        </span>
+      );
     }
 
     if (listening || speechStatus) {
@@ -277,14 +294,39 @@ export function RitualScreen() {
             )}
 
             <div className="ritual-v3-subline">
-              {n === 0 && !autoFlowActive && !guidedActive ? (
-                <button
-                  type="button"
-                  className="ritual-v3-swap"
-                  onClick={swapActiveDraftQuote}
-                >
-                  <Icon name="refresh" /> Try another line
-                </button>
+              {!autoFlowActive && !guidedActive ? (
+                <div className="ritual-v3-subline-actions">
+                  {n === 0 || draft.quoteSource === 'custom' ? (
+                    <button
+                      type="button"
+                      className="ritual-v3-swap"
+                      onClick={swapActiveDraftQuote}
+                    >
+                      <Icon name="refresh" />{' '}
+                      {draft.quoteSource === 'custom' ? 'Use curated line' : 'Try another line'}
+                    </button>
+                  ) : quoteOrigin ? (
+                    <span className="small">Rooted in {quoteOrigin.toLowerCase()}</span>
+                  ) : null}
+                  <span className="ritual-v3-subline-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    className="ritual-v3-swap"
+                    onClick={() => {
+                      stopAutoFlow();
+                      openModal({ type: 'customAffirmations' });
+                    }}
+                  >
+                    <Icon name="pen" />{' '}
+                    {draft.quoteSource === 'custom'
+                      ? 'Switch custom line'
+                      : 'Use custom affirmation'}
+                  </button>
+                </div>
+              ) : draft.quoteSource === 'custom' ? (
+                <span className="small">Your personal affirmation</span>
               ) : quoteOrigin ? (
                 <span className="small">Rooted in {quoteOrigin.toLowerCase()}</span>
               ) : (
