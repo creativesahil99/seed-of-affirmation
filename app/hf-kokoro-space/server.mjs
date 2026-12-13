@@ -21,9 +21,9 @@ async function getTts() {
   if (!ttsPromise) {
     ttsPromise = (async () => {
       const { KokoroTTS } = await import('kokoro-js');
-      console.log('[kokoro-space] Loading Kokoro-82M v1.0 (af_heart, q4, 1-thread)...');
+      console.log('[kokoro-space] Loading Kokoro-82M v1.0 (af_heart, q8, 1-thread)...');
       const instance = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-        dtype: 'q4',
+        dtype: 'q8',
         device: 'cpu',
         session_options: {
           intraOpNumThreads: 1,
@@ -111,7 +111,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && (urlPath === '/' || urlPath === '/health')) {
     res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', model: 'kokoro-82m-q4', voice: 'af_heart' }));
+    res.end(JSON.stringify({ status: 'ok', model: 'kokoro-82m-q8-1t', voice: 'af_heart' }));
     return;
   }
 
@@ -167,7 +167,7 @@ const server = http.createServer(async (req, res) => {
         'Content-Type': contentType,
         'Content-Length': String(bytes.length),
         'Cache-Control': 'public, max-age=31536000, immutable',
-        'X-Voice-Model': `kokoro-82m-${voice}-q4`,
+        'X-Voice-Model': `kokoro-82m-${voice}-q8-1t`,
       });
       res.end(bytes);
     } catch (err) {

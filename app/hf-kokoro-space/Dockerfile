@@ -21,7 +21,7 @@ ENV NODE_OPTIONS=--max-old-space-size=320
 ENV PORT=7860
 
 RUN mkdir -p /app/hf-cache \
-  && node --input-type=module -e "import { KokoroTTS } from 'kokoro-js'; await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q4', device: 'cpu' }); console.log('Kokoro q4 cached');" \
+  && node --input-type=module -e "import { KokoroTTS } from 'kokoro-js'; await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }); console.log('Kokoro q8 cached');" \
   && chmod -R a+rwX /app/hf-cache
 
 COPY server.mjs ./
