@@ -1,28 +1,35 @@
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
-import fs from 'node:fs';
 import http from 'node:http';
-import path from 'node:path';
-import { promisify } from 'node:util';
 
-const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 7860);
-const CACHE_DIR = '/tmp/tts-cache';
 const ALLOWED_VOICES = new Set(['af_heart', 'af_bella', 'af_sarah', 'af_sky']);
 const BLOCKED_PATTERN =
   /\b(fuck\w*|motherfuck\w*|shit\w*|bullshit|bitch\w*|bastard\w*|asshole\w*|cunt\w*|whore\w*|slut\w*|dickhead|chutiya\w*|madarchod|behenchod|bhenchod|bhosd\w*|gandu|harami|randi|lavda|lauda|nigger|faggot|kill\s+myself|commit\s+suicide)\b|f[\W_]*u[\W_]*c[\W_]*k|\bsh[*@#$%^&]+t\b|\bfu?[*@#$%^&]+c?k/i;
 
-fs.mkdirSync(CACHE_DIR, { recursive: true });
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+// Bounded in-memory LRU cache (zero disk I/O, ~40 clips ≈ 4 MB RAM)
+const MAX_CACHE_ITEMS = 40;
+const clipCache = new Map();
 
 let ttsPromise = null;
 async function getTts() {
   if (!ttsPromise) {
     ttsPromise = (async () => {
       const { KokoroTTS } = await import('kokoro-js');
-      console.log('[kokoro-space] Loading Kokoro-82M v1.0 (af_heart, q8)...');
+      console.log('[kokoro-space] Loading Kokoro-82M v1.0 (af_heart, q4, 1-thread)...');
       const instance = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-        dtype: 'q8',
+        dtype: 'q4',
         device: 'cpu',
+        session_options: {
+          intraOpNumThreads: 1,
+          interOpNumThreads: 1,
+          executionMode: 'sequential',
+        },
       });
       console.log('[kokoro-space] Ready!');
       return instance;
@@ -59,52 +66,36 @@ function encodeWavPcm16(samples, sampleRate) {
   return buf;
 }
 
-// Serialize CPU inference so concurrent requests don't spike RAM on 2-vCPU free tier
+// Serialize CPU inference so concurrent requests stay tidy inside 512 MB RAM
 let queue = Promise.resolve();
 
 async function synthesizeAudio(text, voice = 'af_heart', speed = 0.88) {
-  const hash = crypto
+  const key = crypto
     .createHash('sha256')
     .update(`${voice}:${speed.toFixed(2)}:${text.toLowerCase()}`)
     .digest('hex')
     .slice(0, 20);
-  const mp3Path = path.join(CACHE_DIR, `${hash}.mp3`);
-  if (fs.existsSync(mp3Path)) {
-    return { bytes: fs.readFileSync(mp3Path), contentType: 'audio/mpeg' };
+
+  const cached = clipCache.get(key);
+  if (cached) {
+    return { bytes: cached, contentType: 'audio/wav' };
   }
 
   const run = async () => {
-    if (fs.existsSync(mp3Path)) {
-      return { bytes: fs.readFileSync(mp3Path), contentType: 'audio/mpeg' };
+    const hit = clipCache.get(key);
+    if (hit) {
+      return { bytes: hit, contentType: 'audio/wav' };
     }
     const tts = await getTts();
     const generated = await tts.generate(text, { voice, speed });
+    // Direct in-memory WAV encoding avoids spawning ffmpeg subprocesses on 0.1 vCPU
     const wavBytes = encodeWavPcm16(generated.audio, generated.sampling_rate || 24000);
-    const wavPath = path.join(CACHE_DIR, `${hash}.wav`);
-    fs.writeFileSync(wavPath, wavBytes);
-    try {
-      await execFileAsync('ffmpeg', [
-        '-y',
-        '-i',
-        wavPath,
-        '-ac',
-        '1',
-        '-ar',
-        '24000',
-        '-b:a',
-        '64k',
-        mp3Path,
-      ]);
-      fs.unlinkSync(wavPath);
-      return { bytes: fs.readFileSync(mp3Path), contentType: 'audio/mpeg' };
-    } catch {
-      try {
-        fs.unlinkSync(wavPath);
-      } catch {
-        // Ignore cleanup failure
-      }
-      return { bytes: wavBytes, contentType: 'audio/wav' };
+    if (clipCache.size >= MAX_CACHE_ITEMS) {
+      const oldestKey = clipCache.keys().next().value;
+      if (oldestKey) clipCache.delete(oldestKey);
     }
+    clipCache.set(key, wavBytes);
+    return { bytes: wavBytes, contentType: 'audio/wav' };
   };
 
   const job = queue.then(run, run);
@@ -115,19 +106,12 @@ async function synthesizeAudio(text, voice = 'af_heart', speed = 0.88) {
   return job;
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
-
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
-  // Health check for Hugging Face Spaces / Render
   if (req.method === 'GET' && (urlPath === '/' || urlPath === '/health')) {
     res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', model: 'kokoro-82m', voice: 'af_heart' }));
+    res.end(JSON.stringify({ status: 'ok', model: 'kokoro-82m-q4', voice: 'af_heart' }));
     return;
   }
 
@@ -183,7 +167,7 @@ const server = http.createServer(async (req, res) => {
         'Content-Type': contentType,
         'Content-Length': String(bytes.length),
         'Cache-Control': 'public, max-age=31536000, immutable',
-        'X-Voice-Model': `kokoro-82m-${voice}-hf-space`,
+        'X-Voice-Model': `kokoro-82m-${voice}-q4`,
       });
       res.end(bytes);
     } catch (err) {

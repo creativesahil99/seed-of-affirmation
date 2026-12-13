@@ -3005,3 +3005,88 @@
   padding: 11px 12px;
   font-size: 0.88rem;
 }
+
+/* Saved custom affirmation card with balanced top-right theme trash icon */
+.custom-saved-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 13px;
+  background: var(--cream);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.custom-saved-card.is-active {
+  border: 1.5px solid var(--green);
+  background: var(--green-soft);
+}
+
+.custom-saved-card.is-confirming {
+  border: 1.5px solid #df9b8e;
+  background: #fff9f7;
+}
+
+.custom-saved-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.custom-saved-quote {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-card-delete-btn {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #f1cfc7;
+  background: #fdf0ed;
+  color: #c54836;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.custom-card-delete-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.custom-card-delete-btn:hover {
+  background: #fae2dc;
+  border-color: #e6b3a7;
+}
+
+.custom-card-delete-btn:active {
+  transform: scale(0.94);
+}
+
+.custom-saved-actions {
+  margin-top: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.custom-saved-actions .btn {
+  width: 100%;
+  white-space: nowrap;
+  padding: 10px 10px;
+  font-size: 0.88rem;
+}

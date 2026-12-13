@@ -104,8 +104,8 @@ describe('Custom Affirmations safety guard & delete confirmation UX', () => {
     const user = userEvent.setup();
     render(<AppModals />);
 
-    // First click on Delete reveals inline confirmation without removing the item
-    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+    // First click on top-right Delete icon reveals inline confirmation without removing the item
+    await user.click(screen.getByRole('button', { name: /delete affirmation/i }));
     expect(screen.getByTestId('custom-delete-confirm')).toHaveTextContent(
       /delete this affirmation/i
     );
@@ -116,8 +116,8 @@ describe('Custom Affirmations safety guard & delete confirmation UX', () => {
     expect(screen.queryByTestId('custom-delete-confirm')).not.toBeInTheDocument();
     expect(useAppStore.getState().data.customAffirmations).toHaveLength(1);
 
-    // Choosing "Delete" -> "Yes, delete" removes the saved affirmation
-    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+    // Choosing Delete icon -> "Yes, delete" removes the saved affirmation
+    await user.click(screen.getByRole('button', { name: /delete affirmation/i }));
     await user.click(screen.getByRole('button', { name: /yes, delete/i }));
     expect(useAppStore.getState().data.customAffirmations).toHaveLength(0);
   });

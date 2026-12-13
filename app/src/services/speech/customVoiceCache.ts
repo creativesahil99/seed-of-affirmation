@@ -21,6 +21,24 @@ type TtsEndpointState = 'unknown' | 'available' | 'unavailable';
 let ttsEndpointState: TtsEndpointState = 'unknown';
 let directTtsUrl: string | null = null;
 let capabilityProbePromise: Promise<boolean> | null = null;
+let lastWakePingAt = 0;
+
+/**
+ * Quietly wakes the direct Kokoro host (`/health`) while the user opens the Custom Affirmations
+ * modal and types, shaving cold-start latency before they tap Preview.
+ */
+export function wakeDirectTtsServer(): void {
+  if (import.meta.env.MODE === 'test' || !directTtsUrl || typeof fetch === 'undefined') return;
+  const now = Date.now();
+  if (now - lastWakePingAt < 60_000) return;
+  lastWakePingAt = now;
+  try {
+    const healthUrl = new URL('/health', directTtsUrl).toString();
+    void fetch(healthUrl, { method: 'GET', mode: 'cors', cache: 'no-store' }).catch(() => {});
+  } catch {
+    // Ignore malformed URL
+  }
+}
 
 /**
  * Synchronous check used inside tap gesture handlers (critical for iOS Safari):
@@ -73,6 +91,9 @@ export async function probeCustomTtsCapability(): Promise<boolean> {
         available && typeof data?.directUrl === 'string' && data.directUrl.startsWith('https://')
           ? data.directUrl
           : null;
+      if (directTtsUrl) {
+        wakeDirectTtsServer();
+      }
       return available;
     } catch {
       return false;

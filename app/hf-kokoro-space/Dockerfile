@@ -1,8 +1,7 @@
 FROM node:22-slim
 
-# Install ffmpeg for lightweight 64kbps mono MP3 encoding (7x smaller than WAV on mobile)
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
+  && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -10,15 +9,20 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
 
-# Hugging Face Spaces runs as non-root UID 1000; store model & clip caches in writable dirs
+# Prevent OpenMP/ONNX thread thrashing inside Render's 0.1 vCPU cgroup quota
 ENV HF_HOME=/app/hf-cache
 ENV XDG_CACHE_HOME=/app/hf-cache
+ENV OMP_NUM_THREADS=1
+ENV ORT_NUM_THREADS=1
+ENV OPENBLAS_NUM_THREADS=1
+ENV MKL_NUM_THREADS=1
+ENV OMP_WAIT_POLICY=PASSIVE
 ENV NODE_OPTIONS=--max-old-space-size=320
 ENV PORT=7860
 
-RUN mkdir -p /app/hf-cache /tmp/tts-cache \
-  && node --input-type=module -e "import { KokoroTTS } from 'kokoro-js'; await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }); console.log('Model cached');" \
-  && chmod -R a+rwX /app/hf-cache /tmp/tts-cache
+RUN mkdir -p /app/hf-cache \
+  && node --input-type=module -e "import { KokoroTTS } from 'kokoro-js'; await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q4', device: 'cpu' }); console.log('Kokoro q4 cached');" \
+  && chmod -R a+rwX /app/hf-cache
 
 COPY server.mjs ./
 

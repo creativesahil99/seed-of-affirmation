@@ -12,7 +12,10 @@ import { getEffectiveDateKey } from '../../domain/calendar';
 import { isTodayComplete, pickDailyAffirmation } from '../../domain/ritual';
 import { TRANSITIONS } from '../../motion/tokens';
 import { buildCalmReminderNotificationPayload } from '../../services/native/nativeNotificationsAdapter';
-import { probeCustomTtsCapability } from '../../services/speech/customVoiceCache';
+import {
+  probeCustomTtsCapability,
+  wakeDirectTtsServer,
+} from '../../services/speech/customVoiceCache';
 import { useAppStore } from '../../store/useAppStore';
 
 const IS_TEST_ENV = import.meta.env.MODE === 'test';
@@ -416,10 +419,37 @@ function CustomAffirmationsModalContent() {
   const [busy, setBusy] = useState(false);
   const [guardAlert, setGuardAlert] = useState<AffirmationSafetyResult | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [prepElapsedSec, setPrepElapsedSec] = useState(0);
 
   useEffect(() => {
-    void probeCustomTtsCapability();
+    void probeCustomTtsCapability().then((ok) => {
+      if (ok) wakeDirectTtsServer();
+    });
   }, []);
+
+  useEffect(() => {
+    if (!preparingVoice) {
+      setPrepElapsedSec(0);
+      return;
+    }
+    const id = setInterval(() => {
+      setPrepElapsedSec((sec) => sec + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [preparingVoice]);
+
+  const prepTitle =
+    prepElapsedSec < 5
+      ? 'Crafting your calm voice…'
+      : prepElapsedSec < 16
+        ? 'Shaping your studio audio…'
+        : 'Almost ready…';
+  const prepSubtext =
+    prepElapsedSec < 5
+      ? 'Generating your words in our studio voice — playback starts automatically.'
+      : prepElapsedSec < 16
+        ? 'Building your personal clip once — future replays start in 0s.'
+        : 'Finishing up and saving permanently on this device for instant playback.';
 
   const trimmedDraft = draftText.trim();
   const isDraftTarget =
@@ -606,11 +636,11 @@ function CustomAffirmationsModalContent() {
               </div>
               <div className="voice-prep-copy">
                 <strong>
-                  {preparingVoice ? 'Crafting your calm voice…' : 'Playing in calm studio voice'}
+                  {preparingVoice ? prepTitle : 'Playing in calm studio voice'}
                 </strong>
                 <span className="small">
                   {preparingVoice
-                    ? 'Shaping your words in our studio voice — first time may take a few seconds, then replays start instantly.'
+                    ? prepSubtext
                     : 'Saved on this device — replays start instantly.'}
                 </span>
               </div>
@@ -661,11 +691,11 @@ function CustomAffirmationsModalContent() {
                 </div>
                 <div className="voice-prep-copy">
                   <strong>
-                    {preparingVoice ? 'Crafting your calm voice…' : 'Playing in calm studio voice'}
+                    {preparingVoice ? prepTitle : 'Playing in calm studio voice'}
                   </strong>
                   <span className="small">
                     {preparingVoice
-                      ? 'Shaping your words in our studio voice — first creation can take a moment, then replays start instantly.'
+                      ? prepSubtext
                       : 'Saved on this device — replays start instantly.'}
                   </span>
                 </div>
@@ -699,24 +729,24 @@ function CustomAffirmationsModalContent() {
             return (
               <div
                 key={item.id}
-                style={{
-                  border: isConfirmingDelete
-                    ? '1.5px solid #df9b8e'
-                    : isActiveToday
-                      ? '1.5px solid var(--green)'
-                      : '1px solid var(--line)',
-                  borderRadius: '12px',
-                  padding: '10px 12px',
-                  background: isConfirmingDelete
-                    ? '#fff9f7'
-                    : isActiveToday
-                      ? 'var(--green-soft)'
-                      : 'var(--cream)',
-                }}
+                className={`custom-saved-card ${
+                  isConfirmingDelete ? 'is-confirming' : isActiveToday ? 'is-active' : ''
+                }`}
               >
-                <p style={{ margin: '0 0 8px', fontWeight: 600, color: 'var(--ink)' }}>
-                  “{item.text}”
-                </p>
+                <div className="custom-saved-head">
+                  <p className="custom-saved-quote">“{item.text}”</p>
+                  {!isConfirmingDelete ? (
+                    <button
+                      type="button"
+                      className="custom-card-delete-btn"
+                      aria-label="Delete affirmation"
+                      title="Delete affirmation"
+                      onClick={() => setPendingDeleteId(item.id)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  ) : null}
+                </div>
                 {isConfirmingDelete ? (
                   <div
                     className="custom-delete-confirm"
@@ -745,7 +775,7 @@ function CustomAffirmationsModalContent() {
                     </div>
                   </div>
                 ) : (
-                  <div className="actions" style={{ marginTop: 0 }}>
+                  <div className="actions custom-saved-actions">
                     <Button
                       variant="outline"
                       aria-busy={isItemPreparing}
@@ -778,12 +808,6 @@ function CustomAffirmationsModalContent() {
                       }}
                     >
                       {isActiveToday ? 'Active today ✓' : 'Practice today'}
-                    </Button>
-                    <Button
-                      variant="text"
-                      onClick={() => setPendingDeleteId(item.id)}
-                    >
-                      Delete
                     </Button>
                   </div>
                 )}

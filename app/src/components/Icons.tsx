@@ -25,7 +25,8 @@ export type IconName =
   | 'pen'
   | 'plus'
   | 'chevron'
-  | 'help';
+  | 'help'
+  | 'trash';
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   garden: (
@@ -107,6 +108,14 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2-2.5 3.5" />
       <circle cx="12" cy="17" r="0.7" fill="currentColor" stroke="none" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
     </>
   ),
 };
