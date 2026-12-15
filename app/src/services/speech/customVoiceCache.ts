@@ -1,10 +1,15 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import { isNativePlatform } from '../native/platform';
 
 const DB_NAME = 'seed-custom-voice-cache-v1';
 const STORE_NAME = 'clips';
 const DB_VERSION = 1;
 const VOICE_ID = 'af_heart';
-const TTS_ENDPOINT = '/api/tts';
+const NATIVE_TTS_ORIGIN = 'https://seedofaffirmation.netlify.app';
+
+function getTtsEndpoint(): string {
+  return isNativePlatform() ? `${NATIVE_TTS_ORIGIN}/api/tts` : '/api/tts';
+}
 
 interface CachedClipRecord {
   key: string;
@@ -67,7 +72,7 @@ export async function probeCustomTtsCapability(): Promise<boolean> {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
     try {
-      const res = await fetch(TTS_ENDPOINT, {
+      const res = await fetch(getTtsEndpoint(), {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller?.signal,
@@ -187,7 +192,7 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
       const ok = await probeCustomTtsCapability();
       if (!ok) return null;
     }
-    const targetUrl = directTtsUrl || TTS_ENDPOINT;
+    const targetUrl = directTtsUrl || getTtsEndpoint();
     const timeoutMs = directTtsUrl ? 120_000 : 25_000;
     try {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;

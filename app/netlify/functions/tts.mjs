@@ -12,14 +12,17 @@ const MAX_TEXT_LENGTH = 140;
 const BLOCKED_TTS_PATTERN =
   /\b(fuck\w*|motherfuck\w*|shit\w*|bullshit|bitch\w*|bastard\w*|asshole\w*|cunt\w*|whore\w*|slut\w*|dickhead|chutiya\w*|madarchod|behenchod|bhenchod|bhosd\w*|gandu|harami|randi|lavda|lauda|nigger|faggot|kill\s+myself|commit\s+suicide)\b|f[\W_]*u[\W_]*c[\W_]*k|\bsh[*@#$%^&]+t\b|\bfu?[*@#$%^&]+c?k/i;
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
 export default async function handler(request) {
   if (request.method === 'OPTIONS') {
     return new Response(null, {
       status: 204,
-      headers: {
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-      },
+      headers: CORS_HEADERS,
     });
   }
 
@@ -47,6 +50,7 @@ export default async function handler(request) {
       {
         status: 200,
         headers: {
+          ...CORS_HEADERS,
           'Content-Type': 'application/json',
           'Cache-Control': 'public, max-age=60',
         },
@@ -57,7 +61,7 @@ export default async function handler(request) {
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
     });
   }
 
@@ -66,7 +70,7 @@ export default async function handler(request) {
       JSON.stringify({ error: 'Custom Kokoro voice API not configured yet' }),
       {
         status: 503,
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
       }
     );
   }
@@ -77,7 +81,7 @@ export default async function handler(request) {
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
     });
   }
 
@@ -92,7 +96,7 @@ export default async function handler(request) {
       JSON.stringify({ error: `Text must be 3–${MAX_TEXT_LENGTH} characters.` }),
       {
         status: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
       }
     );
   }
@@ -104,7 +108,7 @@ export default async function handler(request) {
       }),
       {
         status: 422,
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
       }
     );
   }
@@ -140,7 +144,7 @@ export default async function handler(request) {
         JSON.stringify({ error: 'Upstream Kokoro TTS synthesis failed' }),
         {
           status: 502,
-          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         }
       );
     }
@@ -150,6 +154,7 @@ export default async function handler(request) {
     return new Response(audioBytes, {
       status: 200,
       headers: {
+        ...CORS_HEADERS,
         'Content-Type': contentType.startsWith('audio/') ? contentType : 'audio/mpeg',
         'Cache-Control': 'public, max-age=31536000, immutable',
         'X-Voice-Model': `kokoro-82m-${voice}-${provider}`,
@@ -158,7 +163,7 @@ export default async function handler(request) {
   } catch {
     return new Response(JSON.stringify({ error: 'TTS request failed' }), {
       status: 502,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
   }
 }

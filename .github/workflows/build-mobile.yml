@@ -1,0 +1,135 @@
+name: Build Mobile Apps (iOS .ipa & Android .apk)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Which mobile package to build'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - ios
+          - android
+
+jobs:
+  build-ios:
+    name: Build iOS (.ipa for Sideloadly)
+    if: ${{ inputs.platform == 'both' || inputs.platform == 'ios' || inputs.platform == '' }}
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install web & Capacitor dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Build production web bundle
+        working-directory: app
+        run: npm run build
+
+      - name: Sync Capacitor iOS project
+        working-directory: app
+        run: npx cap sync ios
+
+      - name: Resolve Swift packages & build unsigned iOS app
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project App.xcodeproj \
+            -scheme App \
+            -derivedDataPath build
+
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned SeedOfAffirmation-iOS.ipa
+        working-directory: app/ios/App
+        run: |
+          APP_BUNDLE="build/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP_BUNDLE" ]; then
+            echo "ERROR: Expected $APP_BUNDLE not found"
+            ls -la build/Build/Products/ || true
+            exit 1
+          fi
+          rm -rf output
+          mkdir -p output/Payload
+          cp -R "$APP_BUNDLE" output/Payload/App.app
+          cd output
+          zip -r -y SeedOfAffirmation-iOS.ipa Payload
+          ls -lh SeedOfAffirmation-iOS.ipa
+
+      - name: Upload SeedOfAffirmation-iOS.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeedOfAffirmation-iOS
+          path: app/ios/App/output/SeedOfAffirmation-iOS.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+  build-android:
+    name: Build Android (.apk)
+    if: ${{ inputs.platform == 'both' || inputs.platform == 'android' || inputs.platform == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install web & Capacitor dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Build production web bundle
+        working-directory: app
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        working-directory: app
+        run: npx cap sync android
+
+      - name: Build debug Android APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk SeedOfAffirmation-Android.apk
+          ls -lh SeedOfAffirmation-Android.apk
+
+      - name: Upload SeedOfAffirmation-Android.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeedOfAffirmation-Android
+          path: app/android/SeedOfAffirmation-Android.apk
+          if-no-files-found: error
+          retention-days: 14
