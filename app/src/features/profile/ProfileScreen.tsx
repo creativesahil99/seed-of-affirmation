@@ -11,6 +11,7 @@ import {
   requestReminderPermission,
 } from '../../services/notifications/reminderAdapter';
 import { useAppStore } from '../../store/useAppStore';
+import { StreakGardenCard } from './StreakGardenCard';
 
 export function ProfileScreen() {
   const data = useAppStore((s) => s.data);
@@ -21,9 +22,11 @@ export function ProfileScreen() {
   const openModal = useAppStore((s) => s.openModal);
   const saveReminder = useAppStore((s) => s.saveReminder);
   const removeReminder = useAppStore((s) => s.removeReminder);
+  const toggleUrgencyNudges = useAppStore((s) => s.toggleUrgencyNudges);
   const toggleMotion = useAppStore((s) => s.toggleMotion);
   const toggleSound = useAppStore((s) => s.toggleSound);
   const toggleLighting = useAppStore((s) => s.toggleLighting);
+  const setTheme = useAppStore((s) => s.setTheme);
   const setBgm = useAppStore((s) => s.setBgm);
   const navigate = useAppStore((s) => s.navigate);
   const exportCloudAccountJson = useAppStore((s) => s.exportCloudAccountJson);
@@ -78,6 +81,10 @@ export function ProfileScreen() {
         title="My space"
         subtitle="Make your daily ritual feel like your own."
       />
+
+      <div className="mb-streak-wrap">
+        <StreakGardenCard />
+      </div>
 
       <div className="grid2">
         <section className="card">
@@ -166,6 +173,9 @@ export function ProfileScreen() {
                   Remove reminder
                 </Button>
               ) : null}
+              <Button variant="outline" fullWidth onClick={toggleUrgencyNudges}>
+                Streak urgency nudges: {data.urgencyNudgesEnabled ? 'on' : 'off'}
+              </Button>
               <p className="small" data-testid="notification-capability">
                 {notifReport.explanation}
               </p>
@@ -174,6 +184,34 @@ export function ProfileScreen() {
         </section>
 
         <div className="stack">
+          <section className="card" aria-label="Appearance">
+            <div className="eyebrow">Appearance</div>
+            <h3 className="mt">App theme</h3>
+            <p className="small mt">
+              Choose Light, Dark, or follow your phone’s system setting automatically.
+            </p>
+            <div className="theme-segmented mt" role="radiogroup" aria-label="App theme">
+              {(
+                [
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'system', label: 'Use device' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={data.theme === opt.value}
+                  className={data.theme === opt.value ? 'active' : undefined}
+                  onClick={() => setTheme(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
           <section className="card">
             <h3>Garden settings</h3>
             <p className="mt">

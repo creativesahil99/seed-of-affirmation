@@ -38,6 +38,25 @@
   --dur-fast: 220ms;
   --dur-base: 300ms;
   --dur-slow: 440ms;
+  color-scheme: light;
+}
+
+/* Botanical Midnight Dark Theme (activated via [data-theme="dark"] on <html>) */
+:root[data-theme='dark'] {
+  --ink: #eef4ef;
+  --muted: #9eb2a6;
+  --line: #273a30;
+  --green: #4ec48b;
+  --green-soft: rgba(78, 196, 139, 0.16);
+  --green-soft-hover: rgba(78, 196, 139, 0.24);
+  --blue: #5b8eff;
+  --blue-soft: rgba(91, 142, 255, 0.16);
+  --cream: #0f1713;
+  --white: #17231d;
+  --pink: #f86a91;
+  --yellow: #ffda59;
+  --focus-ring: #f3ba46;
+  color-scheme: dark;
 }
 
 *,
@@ -63,6 +82,13 @@ body {
   line-height: var(--lh-body);
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  /* No rubber-band bounce exposing the native background at the top/bottom edges (iOS/Android) */
+  overscroll-behavior: none;
+}
+
+/* Background page stays still while a dialog / sheet is open */
+body.modal-open {
+  overflow: hidden;
 }
 
 button,

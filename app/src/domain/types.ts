@@ -11,6 +11,7 @@ export type AutoPauseSeconds = 3 | 4 | 6;
 
 export type LightingMode = 'morning' | 'night';
 export type LightingPreference = 'auto' | LightingMode;
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export type BgmTrackId =
   | 'auto'
@@ -78,9 +79,12 @@ export interface AppStateV2 {
   offset: number;
   watered: string | null;
   reminder: string;
+  urgencyNudgesEnabled: boolean;
   motion: boolean;
   sound: boolean;
   lighting: LightingPreference;
+  theme: ThemePreference;
+  themeChoiceSeen: boolean;
   bgm: BgmTrackId;
   skipDndTip: boolean;
   displayName: string;

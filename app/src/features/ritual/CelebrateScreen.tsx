@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
-import { PageHeader } from '../../components/PageHeader';
 import { RadialConfettiOverlay } from '../../components/RadialConfettiOverlay';
 import { getEffectiveDateKey } from '../../domain/calendar';
 import { pickDailyAffirmation } from '../../domain/ritual';
 import { shareOrDownloadBloomCard } from '../../services/share/bloomCardShare';
 import { useAppStore } from '../../store/useAppStore';
-import { StatsRow } from '../garden/StatsRow';
+import { GardenScreen } from '../garden/GardenScreen';
 import { PotIllustration } from './PotIllustration';
 
 export function CelebrateScreen() {
@@ -26,6 +25,7 @@ export function CelebrateScreen() {
     todaySession?.quote || pickDailyAffirmation(data.intention, todayKey, 0, data.tone);
   const plantIndex = Math.max(1, data.plants.length);
   const displayName = data.displayName || data.profile?.name || '';
+  const plantedToday = Boolean(todaySession?.plant);
 
   const handleShareCard = async () => {
     setSharing(true);
@@ -48,70 +48,83 @@ export function CelebrateScreen() {
 
   return (
     <>
+      {/* Live garden visible softly behind the blurred celebration pop-up */}
+      <div className="celebrate-garden-bg" aria-hidden="true">
+        <GardenScreen />
+      </div>
+
       <RadialConfettiOverlay enabled={data.motion} />
 
-      <PageHeader
-        title="You did it!"
-        subtitle={
-          displayName
-            ? `Beautiful care, ${displayName}. You made a calm moment for yourself today.`
-            : 'You made a little time for yourself today.'
-        }
-      />
-      <div className="ritual-layout">
-        <div className="art-panel celebrate-art-shimmer">
-          <PotIllustration stage={5} variant={Math.max(0, data.plants.length - 1)} />
-        </div>
-        <section className="card celebrate-card-shimmer">
-          <div className="eyebrow">
-            <Icon name="spark" /> Daily ritual complete
+      <div
+        className="celebrate-popup-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Daily ritual celebration"
+      >
+        <section className="celebrate-popup-card">
+          {/* Overlapping circular medallion with newly bloomed flower */}
+          <div className="celebrate-medallion celebrate-art-shimmer" aria-hidden="true">
+            <PotIllustration stage={5} variant={Math.max(0, data.plants.length - 1)} />
           </div>
-          <h2 className="mt">
-            {todaySession?.plant
-              ? 'You planted something beautiful.'
-              : 'Your garden is cared for.'}
-          </h2>
-          <p className="mt" style={{ fontWeight: 650, color: 'var(--ink)' }}>
-            “{completedQuote}”
-          </p>
-          <p
-            className="small mt"
-            role="note"
-            data-testid="dnd-off-reminder"
-            style={{
-              background: 'var(--green-soft)',
-              color: 'var(--ink)',
-              padding: '10px 12px',
-              borderRadius: '12px',
-            }}
-          >
+
+          <div className="celebrate-popup-head">
+            <h2>You did it!</h2>
+            <p className="celebrate-popup-sub">
+              {displayName
+                ? `Beautiful care, ${displayName} — you planted something beautiful.`
+                : plantedToday
+                  ? 'You planted a new flower in your garden.'
+                  : 'Your garden is cared for today.'}
+            </p>
+          </div>
+
+          <div className="celebrate-quote-box">
+            <span className="celebrate-milestone-tag">
+              <Icon name="spark" />{' '}
+              {plantedToday
+                ? `Plant #${plantIndex} · ${todaySession?.intention ?? data.intention}`
+                : `Daily Practice · ${todaySession?.intention ?? data.intention}`}
+            </span>
+            <p className="celebrate-quote-text">“{completedQuote}”</p>
+          </div>
+
+          <p className="small celebrate-dnd-note" role="note" data-testid="dnd-off-reminder">
             {usedGuidedThisSession
-              ? 'All done! Don’t forget to switch Do Not Disturb back off on your phone if you turned it on.'
-              : 'Tip: If you turned on Do Not Disturb for your ritual, you can switch it back off now.'}
+              ? 'All done! Don’t forget to switch Do Not Disturb back off if you turned it on.'
+              : 'Tip: If you turned on Do Not Disturb, you can switch it back off now.'}
           </p>
-          <div className="mt">
-            <StatsRow />
-          </div>
-          <div className="mt stack">
-            {needsProfileSave ? (
-              <Button variant="blue" fullWidth onClick={() => openModal({ type: 'account' })}>
-                Save my garden
-              </Button>
-            ) : (
-              <Button variant="blue" fullWidth onClick={() => navigate('garden')}>
-                Visit my garden
-              </Button>
-            )}
+
+          <div className="celebrate-popup-actions">
             <Button
-              variant="secondary"
+              variant="primary"
               fullWidth
               disabled={sharing}
               onClick={() => void handleShareCard()}
             >
               <Icon name="share" /> {sharing ? 'Preparing bloom card…' : 'Share bloom card'}
             </Button>
-            <Button variant="text" fullWidth onClick={() => navigate('garden')}>
-              Continue to garden
+
+            <Button variant="secondary" fullWidth onClick={() => navigate('growth')}>
+              Show all ({data.plants.length} / {data.capacity})
+            </Button>
+
+            {needsProfileSave ? (
+              <Button
+                variant="outline"
+                fullWidth
+                onClick={() => openModal({ type: 'account' })}
+              >
+                Save my garden
+              </Button>
+            ) : null}
+
+            <Button
+              variant="text"
+              fullWidth
+              aria-label="Close and continue to garden"
+              onClick={() => navigate('garden')}
+            >
+              Close
             </Button>
           </div>
         </section>

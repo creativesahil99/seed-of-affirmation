@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { PageHeader } from '../../components/PageHeader';
@@ -12,10 +14,12 @@ import {
   resolveEffectiveLighting,
 } from '../../domain/garden';
 import { isGardenFull, isTodayComplete } from '../../domain/ritual';
+import { computeProtectedStreak, computeStreakUrgency } from '../../domain/streakGarden';
 import { ScrollReveal } from '../../motion/MotionPrimitives';
 import { useAppStore } from '../../store/useAppStore';
 import { GardenIllustration } from './GardenIllustration';
 import { StatsRow } from './StatsRow';
+import { ZoomableGardenViewport } from './ZoomableGardenViewport';
 
 export function GardenScreen() {
   const data = useAppStore((s) => s.data);
@@ -39,8 +43,24 @@ export function GardenScreen() {
   const full = isGardenFull(data);
   const done = isTodayComplete(data, todayKey);
   const thirsty = isGardenThirsty(data.plants.length, data.watered, todayKey);
+  const protectedStreak = computeProtectedStreak(data.sessions, todayKey);
+  const urgency = computeStreakUrgency(done, protectedStreak.currentStreak);
   const hasDraftToday = data.draft?.day === todayKey;
   const profileName = data.profile?.name;
+  const [expandedGarden, setExpandedGarden] = useState(false);
+
+  useEffect(() => {
+    if (!expandedGarden || typeof document === 'undefined') return;
+    document.body.classList.add('modal-open');
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpandedGarden(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.classList.remove('modal-open');
+    };
+  }, [expandedGarden]);
 
   return (
     <>
@@ -56,7 +76,7 @@ export function GardenScreen() {
 
       <div className="grid2">
         <section className="card">
-          <div className="scene">
+          <div className={`scene ${thirsty || urgency.atRisk ? 'is-thirsty' : ''}`}>
             <span className="scene-label">
               Garden {String(landIndex + 1).padStart(2, '0')} ·{' '}
               {getGardenStageLabel(landPlants.length)}
@@ -109,13 +129,18 @@ export function GardenScreen() {
                 <Icon name="moon" />
               </button>
             </div>
-            <GardenIllustration
-              plants={landPlants}
-              night={effectiveLighting === 'night'}
-              thirsty={thirsty}
-              waterAnimation={waterAnimation}
-              onSelectPlant={(dateKey) => openModal({ type: 'dayDetail', dateKey })}
-            />
+            <ZoomableGardenViewport
+              resetKey={landIndex}
+              onExpand={() => setExpandedGarden(true)}
+            >
+              <GardenIllustration
+                plants={landPlants}
+                night={effectiveLighting === 'night'}
+                thirsty={thirsty}
+                waterAnimation={waterAnimation}
+                onSelectPlant={(dateKey) => openModal({ type: 'dayDetail', dateKey })}
+              />
+            </ZoomableGardenViewport>
           </div>
 
           <div className="garden-footer">
@@ -137,6 +162,29 @@ export function GardenScreen() {
           <div className="meter" aria-hidden="true">
             <i style={{ width: `${(landPlants.length / GARDEN_CAPACITY_PER_LAND) * 100}%` }} />
           </div>
+
+          {!done && (urgency.atRisk || protectedStreak.shieldProtectedYesterday) ? (
+            <div
+              className={`garden-urgency-strip ${urgency.level === 'critical' ? 'is-critical' : ''}`}
+              role="status"
+            >
+              <div>
+                <strong>
+                  {protectedStreak.shieldProtectedYesterday
+                    ? 'Rain Shield saved your streak'
+                    : urgency.level === 'critical'
+                      ? 'Last call — streak ends at midnight'
+                      : 'Garden wilting · Water before midnight'}
+                </strong>
+                <span className="small">
+                  {urgency.countdownLabel} · {protectedStreak.currentStreak}-day streak
+                </span>
+              </div>
+              <Button variant="blue" onClick={() => beginRitual(false)}>
+                Save streak
+              </Button>
+            </div>
+          ) : null}
 
           {maxLand > 0 ? (
             <div className="actions">
@@ -226,6 +274,68 @@ export function GardenScreen() {
           </ScrollReveal>
         </div>
       </div>
+
+      {expandedGarden && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="garden-fullscreen-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Garden ${String(landIndex + 1).padStart(2, '0')} full-screen explorer`}
+            >
+              <div className="garden-fullscreen-bar">
+                <span className="garden-fullscreen-title">
+                  Garden {String(landIndex + 1).padStart(2, '0')} · {landPlants.length} /{' '}
+                  {GARDEN_CAPACITY_PER_LAND} plants
+                </span>
+                <div className="garden-fullscreen-actions">
+                  <button
+                    type="button"
+                    className={effectiveLighting === 'morning' ? 'active' : undefined}
+                    aria-label="Morning lighting"
+                    onClick={() => setLighting('morning')}
+                  >
+                    <Icon name="sun" />
+                  </button>
+                  <button
+                    type="button"
+                    className={effectiveLighting === 'night' ? 'active' : undefined}
+                    aria-label="Night lighting"
+                    onClick={() => setLighting('night')}
+                  >
+                    <Icon name="moon" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Close full-screen garden"
+                    onClick={() => setExpandedGarden(false)}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="garden-fullscreen-stage">
+                <ZoomableGardenViewport maxScale={3} showHint={true} resetKey={landIndex}>
+                  <GardenIllustration
+                    plants={landPlants}
+                    night={effectiveLighting === 'night'}
+                    thirsty={thirsty}
+                    waterAnimation={waterAnimation}
+                    onSelectPlant={(dateKey) => {
+                      setExpandedGarden(false);
+                      openModal({ type: 'dayDetail', dateKey });
+                    }}
+                  />
+                </ZoomableGardenViewport>
+              </div>
+              <p className="garden-fullscreen-hint">
+                Pinch or double-tap to zoom in · Drag to explore · Tap any plant to read its words
+              </p>
+            </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }

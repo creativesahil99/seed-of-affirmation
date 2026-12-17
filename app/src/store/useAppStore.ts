@@ -64,8 +64,11 @@ import { createHapticsAdapter, type HapticsAdapter } from '../services/native/na
 import {
   buildCalmReminderNotificationPayload,
   cancelNativeDailyReminder,
+  cancelNativeUrgencyNotifications,
   scheduleNativeDailyReminder,
+  syncNativeUrgencyNotifications,
 } from '../services/native/nativeNotificationsAdapter';
+import { computeProtectedStreak } from '../domain/streakGarden';
 import {
   createNativeSpeechAdapter,
   createNativeTtsAdapter,
@@ -325,6 +328,8 @@ export interface AppStore {
   syncGardenAmbience: () => void;
   setLighting: (mode: LightingPreference) => void;
   toggleLighting: () => void;
+  setTheme: (theme: AppStateV2['theme']) => void;
+  dismissThemeChoice: (theme?: AppStateV2['theme']) => void;
   toggleMotion: () => void;
   toggleSound: () => void;
   waterGarden: () => void;
@@ -338,6 +343,7 @@ export interface AppStore {
   saveLocalProfile: (rawName: string) => boolean;
   saveReminder: (time: string) => void;
   removeReminder: () => void;
+  toggleUrgencyNudges: () => void;
   checkForegroundReminder: () => void;
   exportProgressJson: () => string;
   importProgressJson: (jsonText: string) => { ok: boolean; message: string };
@@ -1845,6 +1851,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       persistState(nextState);
       soundAdapter.play('celebrate', nextState.sound);
       hapticsAdapter.trigger('celebrate', nextState.motion);
+      if (isNativePlatform()) {
+        void cancelNativeUrgencyNotifications();
+      }
       navigate('celebrate');
 
       if (cloudSyncAdapter.enabled && completedDraft) {
@@ -1991,6 +2000,37 @@ export const useAppStore = create<AppStore>((set, get) => {
       const nextData: AppStateV2 = { ...data, ritualTourSeen: false };
       set({ data: nextData });
       persistState(nextData);
+    },
+
+    setTheme: (theme) => {
+      const { data, showToast } = get();
+      const nextData: AppStateV2 = { ...data, theme, themeChoiceSeen: true };
+      set({ data: nextData });
+      persistState(nextData);
+      showToast(
+        theme === 'system'
+          ? 'Appearance set to match your device.'
+          : `Switched to ${theme} mode.`
+      );
+    },
+
+    dismissThemeChoice: (chosenTheme) => {
+      const { data, showToast } = get();
+      const nextTheme = chosenTheme ?? data.theme;
+      const nextData: AppStateV2 = {
+        ...data,
+        theme: nextTheme,
+        themeChoiceSeen: true,
+      };
+      set({ data: nextData });
+      persistState(nextData);
+      if (chosenTheme) {
+        showToast(
+          chosenTheme === 'system'
+            ? 'Appearance matched to your device.'
+            : `${chosenTheme === 'dark' ? 'Dark' : 'Light'} mode enabled.`
+        );
+      }
     },
 
     waterGarden: () => {
@@ -2287,10 +2327,42 @@ export const useAppStore = create<AppStore>((set, get) => {
         });
         void scheduleNativeDailyReminder(time, payload).then((res) => {
           showToast(res.message);
+          if (res.scheduled) {
+            const streakInfo = computeProtectedStreak(nextData.sessions, todayKey);
+            void syncNativeUrgencyNotifications({
+              enabled: nextData.urgencyNudgesEnabled,
+              displayName: nextData.displayName || nextData.profile?.name,
+              currentStreak: streakInfo.currentStreak,
+              doneToday: isTodayComplete(nextData, todayKey),
+              hasRainShield: streakInfo.rainShieldsAvailable > 0,
+            });
+          }
         });
       } else {
         showToast('Reminder preference saved.');
       }
+    },
+
+    toggleUrgencyNudges: () => {
+      const { data, showToast } = get();
+      const nextEnabled = !data.urgencyNudgesEnabled;
+      const nextData: AppStateV2 = { ...data, urgencyNudgesEnabled: nextEnabled };
+      set({ data: nextData });
+      persistState(nextData);
+      if (isNativePlatform()) {
+        const todayKey = getTodayKey(nextData);
+        const streakInfo = computeProtectedStreak(nextData.sessions, todayKey);
+        void syncNativeUrgencyNotifications({
+          enabled: nextEnabled,
+          displayName: nextData.displayName || nextData.profile?.name,
+          currentStreak: streakInfo.currentStreak,
+          doneToday: isTodayComplete(nextData, todayKey),
+          hasRainShield: streakInfo.rainShieldsAvailable > 0,
+        });
+      }
+      showToast(
+        nextEnabled ? 'Streak urgency nudges turned on.' : 'Streak urgency nudges turned off.'
+      );
     },
 
     removeReminder: () => {

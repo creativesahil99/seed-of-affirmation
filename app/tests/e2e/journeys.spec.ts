@@ -81,6 +81,10 @@ test.describe('Production preview build (no dev controls)', () => {
 
     // Pause & save, then reload to verify real IndexedDB/localStorage persistence
     await page.getByRole('button', { name: /pause & save/i }).click();
+    const initialThemeDialog = page.getByRole('dialog', { name: /choose app appearance/i });
+    if (await initialThemeDialog.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await initialThemeDialog.getByRole('radio', { name: /^light/i }).click();
+    }
     await expect(page.getByRole('button', { name: /continue my ritual/i })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: /continue my ritual/i })).toBeVisible();
@@ -102,6 +106,11 @@ test.describe('Production preview build (no dev controls)', () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-celebrate.png') });
 
     await page.getByRole('button', { name: /continue to garden/i }).click();
+    // Dismiss one-time Appearance choice pop-up if shown on first garden arrival
+    const themeDialog = page.getByRole('dialog', { name: /choose app appearance/i });
+    if (await themeDialog.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await themeDialog.getByRole('radio', { name: /^light/i }).click();
+    }
     await expect(page.getByText('1 / 30 plants')).toBeVisible();
 
     // Reload and verify 1 plant persisted
@@ -161,6 +170,10 @@ test.describe('Dev server visual & responsive verification (30-plant, night, exp
     await devTools.locator('summary').click();
     await page.getByRole('button', { name: /preview full garden/i }).click();
     await page.getByRole('button', { name: /load full garden preview/i }).click();
+    const themeDialog = page.getByRole('dialog', { name: /choose app appearance/i });
+    if (await themeDialog.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await themeDialog.getByRole('radio', { name: /^light/i }).click();
+    }
 
     await expect(page.getByText('30 / 30 plants')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -185,6 +198,13 @@ test.describe('Dev server visual & responsive verification (30-plant, night, exp
     await expect(page.getByRole('button', { name: 'Sound: off' })).toBeVisible();
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-profile.png') });
+
+    // Verify Botanical Midnight Dark Mode toggle inside Me -> Appearance
+    await page.getByRole('radio', { name: /^dark$/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'desktop-profile-dark.png') });
+    await page.getByRole('radio', { name: /^light$/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
     // Verify Privacy & disclosures modal opens and closes cleanly
     await page.getByRole('button', { name: /privacy & disclosures/i }).click();

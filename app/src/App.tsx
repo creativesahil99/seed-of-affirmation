@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
 import { BrandPreloader } from './components/BrandPreloader';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
+import { ThemeChoiceModal } from './components/ThemeChoiceModal';
 import { Toast } from './components/Toast';
 import { DevTools } from './dev/DevTools';
+import { applyThemeToDocument } from './domain/theme';
 import { ExpandScreen } from './features/expansion/ExpandScreen';
 import { GardenScreen } from './features/garden/GardenScreen';
 import { GrowthScreen } from './features/growth/GrowthScreen';
@@ -22,6 +24,7 @@ export function App() {
   const hydrated = useAppStore((s) => s.hydrated);
   const view = useAppStore((s) => s.view);
   const motion = useAppStore((s) => s.data.motion);
+  const theme = useAppStore((s) => s.data.theme);
   const sound = useAppStore((s) => s.data.sound);
   const lighting = useAppStore((s) => s.data.lighting);
   const bgm = useAppStore((s) => s.data.bgm);
@@ -54,6 +57,17 @@ export function App() {
   useEffect(() => {
     document.body.classList.toggle('motion-off', !motion);
   }, [motion]);
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+    if (theme !== 'system' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyThemeToDocument('system');
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, [theme]);
 
   useEffect(() => {
     document.body.classList.toggle('page-hidden', pageHidden);
@@ -147,6 +161,7 @@ export function App() {
       </AppShell>
       <BrandPreloader ready={hydrated} motionEnabled={motion} />
       <AppModals />
+      <ThemeChoiceModal />
       <Toast />
     </MotionProvider>
   );

@@ -39,6 +39,15 @@ export function Modal({ isOpen, ariaLabel, onClose, children }: ModalProps) {
   onCloseRef.current = onClose;
   const isMobile = useIsMobileSheet();
 
+  // Lock background scrolling while open so the page behind a sheet never drags or bounces.
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    document.body.classList.add('modal-open');
+    return () => {
+      document.body.classList.remove('modal-open');
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;

@@ -6,7 +6,9 @@ import { createLocalAuthAdapter } from '../../src/services/auth/authAdapter';
 describe('Phase 07 Capacitor iOS config, Info.plist privacy keys, SPM plugins, and safe areas', () => {
   it('configures iOS safe contentInset and app-bound navigation in capacitor.config.ts', () => {
     const capConfig = fs.readFileSync(path.resolve(process.cwd(), 'capacitor.config.ts'), 'utf8');
-    expect(capConfig).toContain("contentInset: 'automatic'");
+    // Edge-to-edge with brand cream background (no black status/home-indicator strips on iPhone)
+    expect(capConfig).toContain("contentInset: 'never'");
+    expect(capConfig).toContain("backgroundColor: '#f7f8f2'");
     expect(capConfig).toContain('limitsNavigationsToAppBoundDomains: true');
   });
 

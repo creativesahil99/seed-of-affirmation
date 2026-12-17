@@ -2,6 +2,11 @@ import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { getCuratedAffirmationAudioUrl } from '../../domain/affirmations';
 import {
+  ensureCustomVoiceAudioUrl,
+  getCachedCustomVoiceUrlSync,
+  isCustomTtsApiAvailableSync,
+} from '../speech/customVoiceCache';
+import {
   COACH_PROMPTS,
   type CoachPromptKey,
   type SpeechRecognitionAdapter,
@@ -139,11 +144,11 @@ export function createNativeTtsAdapter(): TtsAdapter {
       const token = activeToken;
       speaking = true;
 
-      // Prefer bundled human voice clip so Android/iOS headphone listening matches studio quality
-      const clipUrl = getCuratedAffirmationAudioUrl(text);
-      if (clipUrl && typeof Audio !== 'undefined') {
+      /** Plays a studio Kokoro `af_heart` clip; falls back to the device voice only if playback fails. */
+      const playStudioClip = (url: string): boolean => {
+        if (typeof Audio === 'undefined') return false;
         try {
-          const audio = new Audio(clipUrl);
+          const audio = new Audio(url);
           activeAudio = audio;
           audio.onplaying = () => {
             if (activeToken !== token) return;
@@ -158,17 +163,42 @@ export function createNativeTtsAdapter(): TtsAdapter {
           audio.onerror = () => {
             if (activeToken !== token) return;
             activeAudio = null;
+            callbacks?.onStart?.();
             speakNativeEngine(text, token, callbacks);
           };
           void audio.play().catch(() => {
             if (activeToken !== token) return;
             activeAudio = null;
+            callbacks?.onStart?.();
             speakNativeEngine(text, token, callbacks);
           });
           return true;
         } catch {
           activeAudio = null;
+          return false;
         }
+      };
+
+      // 1. Bundled human studio clip for the 60 curated affirmations
+      const clipUrl = getCuratedAffirmationAudioUrl(text);
+      if (clipUrl && playStudioClip(clipUrl)) return true;
+
+      // 2. Custom affirmation already synthesized & cached on this device (instant, offline)
+      const cachedCustomUrl = getCachedCustomVoiceUrlSync(text);
+      if (cachedCustomUrl && playStudioClip(cachedCustomUrl)) return true;
+
+      // 3. Custom affirmation: synthesize once in the SAME Kokoro-82M `af_heart` voice as the
+      //    built-in affirmations (Botanical loader shows meanwhile), cache permanently, then play.
+      //    The device voice is used only when offline or the voice server is unreachable.
+      if (typeof Audio !== 'undefined' && isCustomTtsApiAvailableSync()) {
+        callbacks?.onPreparing?.();
+        void ensureCustomVoiceAudioUrl(text).then((customUrl) => {
+          if (activeToken !== token) return;
+          if (customUrl && playStudioClip(customUrl)) return;
+          callbacks?.onStart?.();
+          speakNativeEngine(text, token, callbacks);
+        });
+        return true;
       }
 
       callbacks?.onStart?.();

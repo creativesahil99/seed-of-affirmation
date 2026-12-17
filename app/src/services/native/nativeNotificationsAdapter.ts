@@ -3,6 +3,123 @@ import type { IntentionKey } from '../../domain/types';
 import { isNativePlatform } from './platform';
 
 export const DAILY_REMINDER_NOTIFICATION_ID = 1001;
+export const URGENCY_EVENING_NOTIFICATION_ID = 1002;
+export const URGENCY_LAST_CALL_NOTIFICATION_ID = 1003;
+export const URGENCY_MORNING_REVIVE_NOTIFICATION_ID = 1004;
+
+export interface ScheduledUrgencyItem {
+  id: number;
+  title: string;
+  body: string;
+  at: Date;
+}
+
+/**
+ * Builds up to 3 local urgency nudges for the current day + next morning when today's
+ * ritual is not yet complete. Automatically cancelled the moment today's ritual finishes.
+ * Earned plants are never deleted; urgency centers on keeping the streak & garden thriving.
+ */
+export function buildUrgencyNotificationPlan(options: {
+  displayName?: string;
+  currentStreak: number;
+  doneToday: boolean;
+  hasRainShield: boolean;
+  now?: Date;
+}): ScheduledUrgencyItem[] {
+  if (options.doneToday) return [];
+  const now = options.now ?? new Date();
+  const cleanName = (options.displayName ?? '').trim().slice(0, 24);
+  const namePrefix = cleanName ? `${cleanName}, ` : '';
+  const streak = Math.max(0, options.currentStreak);
+  const streakPhrase = streak > 0 ? `your ${streak}-day streak` : 'your daily streak';
+
+  const items: ScheduledUrgencyItem[] = [];
+
+  const eveningAt = new Date(now);
+  eveningAt.setHours(20, 0, 0, 0);
+  if (eveningAt.getTime() > now.getTime() + 60_000) {
+    items.push({
+      id: URGENCY_EVENING_NOTIFICATION_ID,
+      title: 'Your garden is wilting',
+      body: `${namePrefix}water it before midnight to save ${streakPhrase}.`,
+      at: eveningAt,
+    });
+  }
+
+  const lastCallAt = new Date(now);
+  lastCallAt.setHours(22, 30, 0, 0);
+  if (lastCallAt.getTime() > now.getTime() + 60_000) {
+    items.push({
+      id: URGENCY_LAST_CALL_NOTIFICATION_ID,
+      title: 'Last call before midnight',
+      body: `One calm affirmation saves ${streakPhrase} — 1 minute is enough.`,
+      at: lastCallAt,
+    });
+  }
+
+  const nextMorningAt = new Date(now);
+  nextMorningAt.setDate(nextMorningAt.getDate() + 1);
+  nextMorningAt.setHours(9, 0, 0, 0);
+  items.push({
+    id: URGENCY_MORNING_REVIVE_NOTIFICATION_ID,
+    title: options.hasRainShield ? 'Rain Shield saved your streak' : 'Your garden drooped overnight',
+    body: options.hasRainShield
+      ? `${namePrefix}your Rain Shield held your streak — plant today to keep it growing!`
+      : `${namePrefix}plant a flower today to bring your garden back to life.`,
+    at: nextMorningAt,
+  });
+
+  return items;
+}
+
+export async function cancelNativeUrgencyNotifications(): Promise<void> {
+  if (!isNativePlatform()) return;
+  try {
+    await LocalNotifications.cancel({
+      notifications: [
+        { id: URGENCY_EVENING_NOTIFICATION_ID },
+        { id: URGENCY_LAST_CALL_NOTIFICATION_ID },
+        { id: URGENCY_MORNING_REVIVE_NOTIFICATION_ID },
+      ],
+    });
+  } catch {
+    // Ignore cancel errors when notifications are not scheduled
+  }
+}
+
+export async function syncNativeUrgencyNotifications(options: {
+  enabled: boolean;
+  displayName?: string;
+  currentStreak: number;
+  doneToday: boolean;
+  hasRainShield: boolean;
+}): Promise<void> {
+  if (!isNativePlatform()) return;
+  await cancelNativeUrgencyNotifications();
+  if (!options.enabled || options.doneToday) return;
+
+  try {
+    const perms = await LocalNotifications.checkPermissions();
+    if (perms.display !== 'granted') return;
+
+    const plan = buildUrgencyNotificationPlan(options);
+    if (plan.length === 0) return;
+
+    await LocalNotifications.schedule({
+      notifications: plan.map((item) => ({
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        schedule: {
+          at: item.at,
+          allowWhileIdle: true,
+        },
+      })),
+    });
+  } catch {
+    // Never fail app flow if OS notification scheduling is unavailable
+  }
+}
 
 export interface ParsedReminderTime {
   hour: number;

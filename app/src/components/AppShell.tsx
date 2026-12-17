@@ -5,9 +5,14 @@ import { resolveEffectiveLighting } from '../domain/garden';
 import type { AppView } from '../domain/types';
 import { IS_TEST_ENV } from '../motion/MotionPrimitives';
 import { DURATIONS, EASINGS, SPRINGS } from '../motion/tokens';
+import { createHapticsAdapter } from '../services/native/nativeHapticsAdapter';
 import { useAppStore } from '../store/useAppStore';
 import { Icon, type IconName } from './Icons';
 import { Logo } from './Logo';
+import { useMobileNavScroll } from './useMobileNavScroll';
+
+const navHaptics = createHapticsAdapter();
+const SCROLLABLE_NAV_VIEWS = new Set<AppView>(['garden', 'growth', 'profile', 'expand']);
 
 interface NavItem {
   view: AppView;
@@ -42,11 +47,18 @@ export function AppShell({
   footer?: ReactNode;
 }) {
   const view = useAppStore((s) => s.view);
+  const modal = useAppStore((s) => s.modal);
+  const motionEnabled = useAppStore((s) => s.data.motion);
   const lighting = useAppStore((s) => s.data.lighting);
   const clockTick = useAppStore((s) => s.clockTick);
   const offset = useAppStore((s) => s.data.offset);
   const navigate = useAppStore((s) => s.navigate);
   const beginRitual = useAppStore((s) => s.beginRitual);
+
+  const { navHidden } = useMobileNavScroll(
+    SCROLLABLE_NAV_VIEWS.has(view) && !modal,
+    view
+  );
 
   void clockTick;
   const effectiveLighting = resolveEffectiveLighting(lighting);
@@ -54,6 +66,9 @@ export function AppShell({
   const dateLabel = formatDisplayDate(effectiveDate);
 
   const handleNavClick = (target: AppView) => {
+    if (!isNavActive(view, target)) {
+      navHaptics.trigger('repetition', motionEnabled);
+    }
     if (target === 'ritual') {
       beginRitual(false);
     } else {
@@ -133,7 +148,11 @@ export function AppShell({
         {footer}
       </main>
 
-      <nav className="mobile-nav" aria-label="Mobile navigation">
+      <nav
+        className={`mobile-nav ${navHidden ? 'mobile-nav-hidden' : ''}`}
+        aria-label="Mobile navigation"
+        data-hidden={navHidden ? 'true' : 'false'}
+      >
         {NAV_ITEMS.map((item) => {
           const active = isNavActive(view, item.view);
           return (
@@ -144,18 +163,18 @@ export function AppShell({
               aria-current={active ? 'page' : undefined}
               onClick={() => handleNavClick(item.view)}
             >
+              {active && !IS_TEST_ENV ? (
+                <motion.span
+                  layoutId="mobile-nav-pill"
+                  className="mobile-nav-pill"
+                  aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.75 }}
+                />
+              ) : null}
               <span className="mobile-nav-icon-wrap">
-                {active && !IS_TEST_ENV ? (
-                  <motion.span
-                    layoutId="mobile-nav-pill"
-                    className="mobile-nav-pill"
-                    aria-hidden="true"
-                    transition={SPRINGS.snappy}
-                  />
-                ) : null}
                 <Icon name={item.icon} />
               </span>
-              <span>{item.mobileLabel}</span>
+              <span className="mobile-nav-label">{item.mobileLabel}</span>
             </button>
           );
         })}
