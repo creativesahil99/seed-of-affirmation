@@ -13,6 +13,7 @@ import { isTodayComplete, pickDailyAffirmation } from '../../domain/ritual';
 import { TRANSITIONS } from '../../motion/tokens';
 import { buildCalmReminderNotificationPayload } from '../../services/native/nativeNotificationsAdapter';
 import {
+  ensureCustomVoiceAudioUrl,
   probeCustomTtsCapability,
   wakeDirectTtsServer,
 } from '../../services/speech/customVoiceCache';
@@ -426,6 +427,17 @@ function CustomAffirmationsModalContent() {
       if (ok) wakeDirectTtsServer();
     });
   }, []);
+
+  // Speculatively pre-synthesize once the user pauses typing for 1.2s so tapping Preview/Save feels instant
+  useEffect(() => {
+    const clean = draftText.replace(/\s+/g, ' ').trim();
+    if (clean.length < 5 || clean.length > 140) return;
+    if (!validateCustomAffirmationText(clean).allowed) return;
+    const timer = setTimeout(() => {
+      void ensureCustomVoiceAudioUrl(clean);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [draftText]);
 
   useEffect(() => {
     if (!preparingVoice) {

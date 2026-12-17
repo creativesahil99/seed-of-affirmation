@@ -228,16 +228,21 @@
     display: flex;
     flex-direction: column;
   }
-  .main.main-welcome {
+  .main.main-welcome,
+  .main.main-bloom {
     padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
-      calc(82px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      calc(22px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
   }
+  .main.main-bloom {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
   .main.main-ritual .view-reveal,
-  .main.main-welcome .view-reveal {
+  .main.main-welcome .view-reveal,
+  .main.main-bloom .view-reveal {
     flex: 1;
     display: flex;
     flex-direction: column;

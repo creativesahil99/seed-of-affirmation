@@ -50,118 +50,173 @@ export async function renderBloomCardBlob(card: BloomCardData): Promise<Blob | n
   if (!ctx) return null;
 
   const bloomColor = FLOWER_COLORS[(card.speciesVariant ?? 0) % FLOWER_COLORS.length];
+  const plantNum = Math.max(1, card.plantNumber);
+  const cleanName = card.displayName?.trim() || '';
+  const dateLabel = new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
-  // Warm cream-to-sage botanical background
+  // Soft cream-to-sage botanical certificate backdrop
   const bg = ctx.createLinearGradient(0, 0, 0, 1350);
-  bg.addColorStop(0, '#f7f8f2');
-  bg.addColorStop(1, '#e6efe2');
+  bg.addColorStop(0, '#eef4ea');
+  bg.addColorStop(1, '#dce9d8');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1080, 1350);
 
-  // Inner editorial card
+  // Decorative floating botanical confetti flecks around the certificate top
+  const flecks: Array<[number, number, number, number, string]> = [
+    [168, 210, 26, 10, '#f13d70'],
+    [258, 152, 18, 18, '#ffda59'],
+    [820, 160, 24, 10, '#256849'],
+    [912, 232, 16, 16, '#f2b260'],
+    [200, 320, 14, 14, '#2058e8'],
+    [886, 336, 22, 9, '#f13d70'],
+  ];
+  for (const [fx, fy, fw, fh, color] of flecks) {
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(0.45);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.roundRect(-fw / 2, -fh / 2, fw, fh, fh / 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Main floating pop-up style certificate card (no CTA buttons)
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 48, 32, 0.16)';
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 20;
   ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#d7e4d0';
+  ctx.beginPath();
+  ctx.roundRect(88, 250, 904, 980, 64);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = '#d8e5d2';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(72, 72, 936, 1206, 56);
-  ctx.fill();
+  ctx.roundRect(88, 250, 904, 980, 64);
   ctx.stroke();
 
-  // Header brand + intention pill
-  ctx.fillStyle = '#256849';
-  ctx.font = '700 30px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('Seed of Affirmation', 132, 168);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#53655b';
-  ctx.font = '700 28px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillText(card.intention, 948, 168);
-
-  // Soft botanical halo behind pot
-  ctx.fillStyle = '#edf5e9';
+  // Overlapping circular flower medallion centered at the top edge
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 48, 32, 0.18)';
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.ellipse(540, 540, 290, 250, 0, 0, Math.PI * 2);
+  ctx.arc(540, 250, 148, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const medGrad = ctx.createRadialGradient(540, 210, 20, 540, 250, 134);
+  medGrad.addColorStop(0, '#fff7df');
+  medGrad.addColorStop(1, '#e7f4eb');
+  ctx.fillStyle = medGrad;
+  ctx.beginPath();
+  ctx.arc(540, 250, 134, 0, Math.PI * 2);
   ctx.fill();
 
-  // Warm Bauhaus sun
+  // Sun inside medallion
   ctx.fillStyle = '#ffda59';
   ctx.beginPath();
-  ctx.arc(748, 326, 46, 0, Math.PI * 2);
+  ctx.arc(612, 184, 24, 0, Math.PI * 2);
   ctx.fill();
 
-  // Stem & leaves
+  // Stem & leaves inside medallion
   ctx.strokeStyle = '#267c4e';
-  ctx.lineWidth = 18;
+  ctx.lineWidth = 11;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(540, 620);
-  ctx.quadraticCurveTo(532, 480, 540, 390);
+  ctx.moveTo(540, 294);
+  ctx.quadraticCurveTo(536, 248, 540, 216);
   ctx.stroke();
 
   ctx.fillStyle = '#4ba766';
   ctx.beginPath();
-  ctx.ellipse(462, 520, 62, 28, -0.45, 0, Math.PI * 2);
+  ctx.ellipse(504, 268, 28, 13, -0.45, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#247e50';
   ctx.beginPath();
-  ctx.ellipse(618, 470, 62, 28, 0.45, 0, Math.PI * 2);
+  ctx.ellipse(576, 250, 28, 13, 0.45, 0, Math.PI * 2);
   ctx.fill();
 
-  // 6-petal blooming flower
+  // 6-petal flower inside medallion
   for (let i = 0; i < 6; i += 1) {
     ctx.save();
-    ctx.translate(540, 382);
+    ctx.translate(540, 208);
     ctx.rotate((Math.PI / 3) * i);
     ctx.fillStyle = bloomColor;
     ctx.beginPath();
-    ctx.ellipse(0, -68, 38, 60, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -30, 17, 27, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
   ctx.fillStyle = '#ffda59';
   ctx.beginPath();
-  ctx.arc(540, 382, 48, 0, Math.PI * 2);
+  ctx.arc(540, 208, 22, 0, Math.PI * 2);
   ctx.fill();
 
-  // Terracotta two-tone pot
-  ctx.fillStyle = '#292c2a';
-  ctx.beginPath();
-  ctx.ellipse(540, 626, 128, 22, 0, 0, Math.PI * 2);
-  ctx.fill();
-
+  // Terracotta pot inside medallion
   ctx.fillStyle = '#f2b260';
   ctx.beginPath();
-  ctx.moveTo(410, 632);
-  ctx.lineTo(670, 632);
-  ctx.lineTo(646, 760);
-  ctx.lineTo(434, 760);
+  ctx.moveTo(492, 294);
+  ctx.lineTo(588, 294);
+  ctx.lineTo(578, 344);
+  ctx.lineTo(502, 344);
   ctx.closePath();
   ctx.fill();
-
   ctx.fillStyle = '#e99a42';
-  ctx.fillRect(390, 616, 300, 30);
+  ctx.fillRect(484, 286, 112, 16);
 
-  // Affirmation Quote
-  ctx.fillStyle = '#20372e';
+  // Certificate Eyebrow + Title + Awarded To
   ctx.textAlign = 'center';
-  ctx.font = '800 50px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-  const lines = wrapLines(ctx, `“${card.quote}”`, 780);
-  const startY = 900;
+  ctx.fillStyle = '#256849';
+  ctx.font = '800 24px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('BLOOM CERTIFICATE · SEED OF AFFIRMATION', 540, 474);
+
+  ctx.fillStyle = '#20372e';
+  ctx.font = '800 66px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('You did it!', 540, 560);
+
+  ctx.fillStyle = '#53655b';
+  ctx.font = '600 32px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  const awardedLine = cleanName
+    ? `Planted by ${cleanName} · Flower #${plantNum} of ${card.capacity}`
+    : `Flower #${plantNum} of ${card.capacity} planted with care`;
+  ctx.fillText(awardedLine, 540, 622);
+
+  // Framed inner affirmation quote card (matching the pop-up card!)
+  ctx.fillStyle = '#f7f9f3';
+  ctx.strokeStyle = '#dde7d8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(148, 690, 784, 340, 36);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#256849';
+  ctx.font = '800 24px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText(`PLANT #${plantNum} · ${card.intention.toUpperCase()}`, 540, 758);
+
+  ctx.fillStyle = '#20372e';
+  ctx.font = '800 44px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  const lines = wrapLines(ctx, `“${card.quote}”`, 690);
+  const startY = lines.length <= 2 ? 860 : 832;
   lines.slice(0, 3).forEach((line, idx) => {
-    ctx.fillText(line, 540, startY + idx * 68);
+    ctx.fillText(line, 540, startY + idx * 62);
   });
 
-  // Footer milestone line
-  const grower = card.displayName?.trim() ? `Grown by ${card.displayName.trim()}` : 'Grown mindfully';
+  // Clean bottom certificate date & brand seal
   ctx.fillStyle = '#53655b';
-  ctx.font = '600 28px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillText(
-    `Flower #${Math.max(1, card.plantNumber)} of ${card.capacity} · ${grower}`,
-    540,
-    1188
-  );
+  ctx.font = '600 26px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText(`${dateLabel} · Growing one kind word at a time`, 540, 1146);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');

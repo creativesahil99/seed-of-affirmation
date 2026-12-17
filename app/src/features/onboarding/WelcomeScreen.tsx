@@ -1,9 +1,10 @@
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icons';
 import { IS_TEST_ENV } from '../../motion/MotionPrimitives';
 import { DURATIONS, EASINGS } from '../../motion/tokens';
+import { createWebSoundAdapter, type SoundAdapter } from '../../services/audio/soundAdapter';
 import {
   AFFIRMATION_TONES,
   getAffirmationOrigin,
@@ -57,6 +58,27 @@ export function WelcomeScreen() {
   const [reminderTime, setReminderTime] = useState(data.reminder || '08:30');
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [previewMuted, setPreviewMuted] = useState(false);
+  const [welcomeBirdsOn, setWelcomeBirdsOn] = useState(false);
+  const welcomeSoundRef = useRef<SoundAdapter | null>(null);
+
+  const toggleWelcomeBirds = () => {
+    if (!welcomeSoundRef.current) {
+      welcomeSoundRef.current = createWebSoundAdapter();
+    }
+    if (welcomeBirdsOn) {
+      welcomeSoundRef.current.setBgm?.({ active: false, url: null });
+      setWelcomeBirdsOn(false);
+    } else {
+      welcomeSoundRef.current.setBgm?.({ active: true, url: '/audio/bgm/bgm-birds-nature.mp3' });
+      setWelcomeBirdsOn(true);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      welcomeSoundRef.current?.setBgm?.({ active: false, url: null });
+    };
+  }, []);
 
   useEffect(() => {
     if (step !== 3) {
@@ -94,7 +116,7 @@ export function WelcomeScreen() {
   if (step === 0) {
     return (
       <section className="welcome">
-        <div className="copy">
+        <div className="copy welcome-copy-card">
           <div className="eyebrow">A quiet moment for you</div>
           <h1>
             Good things
@@ -116,6 +138,20 @@ export function WelcomeScreen() {
           <p className="small mt">Your first 30-plant garden is free. No account needed.</p>
         </div>
         <div className="welcome-art">
+          <button
+            type="button"
+            className={`welcome-sound-btn ${welcomeBirdsOn ? 'active' : ''}`}
+            aria-label={
+              welcomeBirdsOn
+                ? 'Mute welcome birds & nature sound'
+                : 'Play gentle birds & nature welcome sound'
+            }
+            aria-pressed={welcomeBirdsOn}
+            title={welcomeBirdsOn ? 'Birds & Nature playing (tap to mute)' : 'Play Birds & Nature ambience'}
+            onClick={toggleWelcomeBirds}
+          >
+            <Icon name={welcomeBirdsOn ? 'sound' : 'soundOff'} />
+          </button>
           <SplashFlowerHero />
         </div>
       </section>

@@ -6,6 +6,7 @@ import { ThemeChoiceModal } from './components/ThemeChoiceModal';
 import { Toast } from './components/Toast';
 import { DevTools } from './dev/DevTools';
 import { applyThemeToDocument } from './domain/theme';
+import { probeCustomTtsCapability, wakeDirectTtsServer } from './services/speech/customVoiceCache';
 import { ExpandScreen } from './features/expansion/ExpandScreen';
 import { GardenScreen } from './features/garden/GardenScreen';
 import { GrowthScreen } from './features/growth/GrowthScreen';
@@ -72,6 +73,19 @@ export function App() {
   useEffect(() => {
     document.body.classList.toggle('page-hidden', pageHidden);
   }, [pageHidden]);
+
+  // Pre-wake the Kokoro studio voice server on app startup & keep it warm while the app is open
+  // so custom affirmations synthesize in seconds instead of waiting on a cold container boot.
+  useEffect(() => {
+    if (!hydrated || import.meta.env.MODE === 'test') return;
+    void probeCustomTtsCapability().then((ok) => {
+      if (ok) wakeDirectTtsServer();
+    });
+    const keepAlive = setInterval(() => {
+      if (!document.hidden) wakeDirectTtsServer();
+    }, 9 * 60_000);
+    return () => clearInterval(keepAlive);
+  }, [hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;

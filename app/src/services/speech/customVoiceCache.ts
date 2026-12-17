@@ -5,10 +5,20 @@ const DB_NAME = 'seed-custom-voice-cache-v1';
 const STORE_NAME = 'clips';
 const DB_VERSION = 1;
 const VOICE_ID = 'af_heart';
-const NATIVE_TTS_ORIGIN = 'https://seedofaffirmation.netlify.app';
+const CLOUD_TTS_ORIGIN = 'https://seedofaffirmation.netlify.app';
+const CLOUD_TTS_ENDPOINT = `${CLOUD_TTS_ORIGIN}/api/tts`;
+const DIRECT_KOKORO_FALLBACK_URL =
+  'https://seed-of-affirmation-voice.onrender.com/v1/audio/speech';
 
-function getTtsEndpoint(): string {
-  return isNativePlatform() ? `${NATIVE_TTS_ORIGIN}/api/tts` : '/api/tts';
+function getProbeCandidates(): string[] {
+  if (isNativePlatform()) {
+    return [CLOUD_TTS_ENDPOINT];
+  }
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isLocalDev = host === 'localhost' || host === '127.0.0.1';
+  // On local Vite dev (`5173`) or preview (`4173`), try relative `/api/tts` (for `preview:tts`),
+  // then fall through to the live cloud `/api/tts` so custom affirmations ALWAYS use Kokoro `af_heart`.
+  return isLocalDev ? ['/api/tts', CLOUD_TTS_ENDPOINT] : ['/api/tts', CLOUD_TTS_ENDPOINT];
 }
 
 interface CachedClipRecord {
@@ -24,7 +34,8 @@ const inFlightRequests = new Map<string, Promise<string | null>>();
 
 type TtsEndpointState = 'unknown' | 'available' | 'unavailable';
 let ttsEndpointState: TtsEndpointState = 'unknown';
-let directTtsUrl: string | null = null;
+let resolvedProxyUrl: string = CLOUD_TTS_ENDPOINT;
+let directTtsUrl: string | null = DIRECT_KOKORO_FALLBACK_URL;
 let capabilityProbePromise: Promise<boolean> | null = null;
 let lastWakePingAt = 0;
 
@@ -33,12 +44,13 @@ let lastWakePingAt = 0;
  * modal and types, shaving cold-start latency before they tap Preview.
  */
 export function wakeDirectTtsServer(): void {
-  if (import.meta.env.MODE === 'test' || !directTtsUrl || typeof fetch === 'undefined') return;
+  if (import.meta.env.MODE === 'test' || typeof fetch === 'undefined') return;
+  const wakeTarget = directTtsUrl || DIRECT_KOKORO_FALLBACK_URL;
   const now = Date.now();
   if (now - lastWakePingAt < 60_000) return;
   lastWakePingAt = now;
   try {
-    const healthUrl = new URL('/health', directTtsUrl).toString();
+    const healthUrl = new URL('/health', wakeTarget).toString();
     void fetch(healthUrl, { method: 'GET', mode: 'cors', cache: 'no-store' }).catch(() => {});
   } catch {
     // Ignore malformed URL
@@ -47,66 +59,73 @@ export function wakeDirectTtsServer(): void {
 
 /**
  * Synchronous check used inside tap gesture handlers (critical for iOS Safari):
- * Returns `false` if `/api/tts` is known to be unconfigured so the app falls back
- * synchronously inside the tap gesture instead of waiting on a 503 network round-trip.
+ * Returns `true` whenever a studio Kokoro `af_heart` endpoint is available (including direct cloud).
  */
 export function isCustomTtsApiAvailableSync(): boolean {
   if (import.meta.env.MODE === 'test') return false;
-  return ttsEndpointState !== 'unavailable';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  return true;
 }
 
 /**
  * Lightweight background capability probe (`GET /api/tts`) run on startup and modal open.
- * Determines ahead of time whether studio `af_heart` synthesis is configured on this host.
+ * Checks relative `/api/tts` first, then falls through to the live cloud `/api/tts` and direct
+ * Kokoro host so every device/origin (localhost, PWA, iOS, Android) gets the exact same studio voice.
  */
 export async function probeCustomTtsCapability(): Promise<boolean> {
   if (import.meta.env.MODE === 'test' || typeof fetch === 'undefined') {
     ttsEndpointState = 'unavailable';
     return false;
   }
-  if (ttsEndpointState === 'available') return true;
-  if (ttsEndpointState === 'unavailable') return false;
+  if (ttsEndpointState === 'available') {
+    wakeDirectTtsServer();
+    return true;
+  }
   if (capabilityProbePromise) return capabilityProbePromise;
 
   capabilityProbePromise = (async () => {
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
-    try {
-      const res = await fetch(getTtsEndpoint(), {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: controller?.signal,
-      });
-      if (!res.ok) {
-        if (res.status === 404 || res.status === 405 || res.status === 503) {
-          ttsEndpointState = 'unavailable';
+    const candidates = getProbeCandidates();
+    for (const candidate of candidates) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+      try {
+        const res = await fetch(candidate, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller?.signal,
+        });
+        if (!res.ok) continue;
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) continue;
+        const data = (await res.json()) as { configured?: unknown; directUrl?: unknown };
+        if (data?.configured === true) {
+          ttsEndpointState = 'available';
+          resolvedProxyUrl = candidate;
+          directTtsUrl =
+            typeof data.directUrl === 'string' && data.directUrl.startsWith('https://')
+              ? data.directUrl
+              : candidate === '/api/tts'
+                ? null
+                : DIRECT_KOKORO_FALLBACK_URL;
+          wakeDirectTtsServer();
+          return true;
         }
-        return false;
+      } catch {
+        // Try next candidate
+      } finally {
+        if (timer) clearTimeout(timer);
       }
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        // SPA fallback returned index.html -> no `/api/tts` backend present
-        ttsEndpointState = 'unavailable';
-        return false;
-      }
-      const data = (await res.json()) as { configured?: unknown; directUrl?: unknown };
-      const available = data?.configured === true;
-      ttsEndpointState = available ? 'available' : 'unavailable';
-      directTtsUrl =
-        available && typeof data?.directUrl === 'string' && data.directUrl.startsWith('https://')
-          ? data.directUrl
-          : null;
-      if (directTtsUrl) {
-        wakeDirectTtsServer();
-      }
-      return available;
-    } catch {
-      return false;
-    } finally {
-      if (timer) clearTimeout(timer);
-      capabilityProbePromise = null;
     }
-  })();
+
+    // Even if the Netlify probe was transiently unreachable, keep the direct Kokoro host ready
+    // so the user's tap can still synthesize directly in the exact same `af_heart` studio voice.
+    directTtsUrl = DIRECT_KOKORO_FALLBACK_URL;
+    wakeDirectTtsServer();
+    capabilityProbePromise = null;
+    return true;
+  })().finally(() => {
+    capabilityProbePromise = null;
+  });
 
   return capabilityProbePromise;
 }
@@ -185,16 +204,27 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
       // Proceed to network synthesis if IndexedDB is blocked (e.g. private browsing restrictions)
     }
 
-    // 2. Request exact Kokoro-82M `af_heart` synthesis from direct Kokoro host (avoids 10s serverless timeout)
-    //    or `/api/tts` proxy (DeepInfra / local preview bridge).
-    if (typeof fetch === 'undefined' || ttsEndpointState === 'unavailable') return null;
+    // 2. Request exact Kokoro-82M `af_heart` synthesis from the ordered resilient endpoint list
+    //    (local `preview:tts` if active -> direct Render Kokoro host -> Netlify `/api/tts` proxy).
+    if (typeof fetch === 'undefined') return null;
     if (ttsEndpointState === 'unknown') {
-      const ok = await probeCustomTtsCapability();
-      if (!ok) return null;
+      await probeCustomTtsCapability();
     }
-    const targetUrl = directTtsUrl || getTtsEndpoint();
-    const timeoutMs = directTtsUrl ? 120_000 : 25_000;
-    try {
+
+    const targets = Array.from(
+      new Set(
+        [
+          directTtsUrl,
+          resolvedProxyUrl,
+          DIRECT_KOKORO_FALLBACK_URL,
+          CLOUD_TTS_ENDPOINT,
+        ].filter((u): u is string => Boolean(u))
+      )
+    );
+
+    for (const targetUrl of targets) {
+      const isDirect = targetUrl.includes('onrender.com') || targetUrl.includes('/v1/audio/speech');
+      const timeoutMs = isDirect ? 120_000 : 25_000;
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
@@ -211,20 +241,13 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
           }),
           signal: controller?.signal,
         });
-        if (!res.ok) {
-          if (!directTtsUrl && (res.status === 404 || res.status === 405 || res.status === 503)) {
-            ttsEndpointState = 'unavailable';
-          }
-          return null;
-        }
+        if (!res.ok) continue;
         const contentType = res.headers.get('content-type') || 'audio/mpeg';
-        if (!contentType.startsWith('audio/')) {
-          if (!directTtsUrl) ttsEndpointState = 'unavailable';
-          return null;
-        }
-        ttsEndpointState = 'available';
+        if (!contentType.startsWith('audio/')) continue;
         const blob = await res.blob();
-        if (!blob || blob.size < 256) return null;
+        if (!blob || blob.size < 256) continue;
+
+        ttsEndpointState = 'available';
 
         // Persist permanently to IndexedDB so future plays & rounds 2..5 work offline in 0ms
         try {
@@ -244,12 +267,13 @@ export async function ensureCustomVoiceAudioUrl(text: string): Promise<string | 
         }
 
         return registerMemoryUrl(key, blob);
+      } catch {
+        // Try next resilient studio endpoint
       } finally {
         if (timer) clearTimeout(timer);
       }
-    } catch {
-      return null;
     }
+    return null;
   })();
 
   inFlightRequests.set(key, task);

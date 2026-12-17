@@ -50,6 +50,34 @@ const GRASS_TUFTS = Array.from({ length: 35 }, (_, i) => ({
   y: 275 + ((i * 37) % 122),
 }));
 
+const FOREGROUND_GRASS_TUFTS = Array.from({ length: 28 }, (_, i) => ({
+  x: 18 + ((i * 97) % 664),
+  y: 422 + ((i * 53) % 235),
+}));
+
+const UPPER_SKY_STARS = [
+  { x: 64, y: -188, r: 2.2, d: '-0.4s' },
+  { x: 148, y: -112, r: 1.7, d: '-1.8s' },
+  { x: 226, y: -206, r: 2.5, d: '-2.3s' },
+  { x: 298, y: -134, r: 1.8, d: '-0.9s' },
+  { x: 374, y: -192, r: 2.1, d: '-1.5s' },
+  { x: 446, y: -96, r: 1.6, d: '-2.7s' },
+  { x: 512, y: -178, r: 2.4, d: '-0.6s' },
+  { x: 590, y: -124, r: 1.9, d: '-2.1s' },
+  { x: 648, y: -202, r: 2.2, d: '-1.2s' },
+  { x: 112, y: -42, r: 1.6, d: '-2.9s' },
+  { x: 416, y: -32, r: 1.8, d: '-0.3s' },
+  { x: 632, y: -48, r: 2.0, d: '-1.7s' },
+] as const;
+
+const STEPPING_STONES = [
+  { cx: 344, cy: 442, rx: 24, ry: 8, rot: -4 },
+  { cx: 372, cy: 486, rx: 28, ry: 9.5, rot: 5 },
+  { cx: 332, cy: 534, rx: 32, ry: 11, rot: -6 },
+  { cx: 368, cy: 588, rx: 36, ry: 12, rot: 4 },
+  { cx: 336, cy: 646, rx: 42, ry: 14, rot: -3 },
+] as const;
+
 const FENCE_POSTS = Array.from({ length: 8 }, (_, i) => ({
   x: i * 26,
   y: 239 - i * 1.5,
@@ -64,6 +92,7 @@ export interface GardenIllustrationProps {
   planting?: boolean;
   plantingSpeciesIndex?: number;
   waterAnimation?: boolean;
+  fullScreen?: boolean;
   onSelectPlant?: (dateKey: string) => void;
 }
 
@@ -74,6 +103,7 @@ export const GardenIllustration = memo(function GardenIllustration({
   planting = false,
   plantingSpeciesIndex = 0,
   waterAnimation = false,
+  fullScreen = false,
   onSelectPlant,
 }: GardenIllustrationProps) {
   const uid = useId();
@@ -99,19 +129,81 @@ export const GardenIllustration = memo(function GardenIllustration({
     .sort((a, b) => a.y - b.y);
 
   return (
-    <svg viewBox="0 0 700 405" role="img" aria-label={`${n} virtual plants in an animated garden`}>
+    <svg
+      viewBox={fullScreen ? '0 -240 700 920' : '0 0 700 405'}
+      preserveAspectRatio={fullScreen ? 'xMidYMid slice' : 'xMidYMid meet'}
+      role="img"
+      aria-label={`${n} virtual plants in an animated garden`}
+    >
       <defs>
         <linearGradient id={skyGradId} x2="0" y2="1">
-          <stop stopColor={skyTop} />
+          <stop stopColor={night ? '#4e6391' : '#6dc5eb'} />
+          <stop offset="0.45" stopColor={skyTop} />
           <stop offset="1" stopColor={skyBottom} />
         </linearGradient>
         <linearGradient id={lawnGradId} x2="0" y2="1">
           <stop stopColor={night ? '#829c73' : '#bbdb77'} />
-          <stop offset="1" stopColor={night ? '#536f60' : '#8ac35d'} />
+          <stop offset="0.58" stopColor={night ? '#536f60' : '#8ac35d'} />
+          <stop offset="1" stopColor={night ? '#3c5447' : '#6aa648'} />
         </linearGradient>
       </defs>
 
-      <rect width="700" height="405" fill={`url(#${skyGradId})`} />
+      <rect
+        y={fullScreen ? -240 : 0}
+        width="700"
+        height={fullScreen ? 645 : 405}
+        fill={`url(#${skyGradId})`}
+      />
+
+      {/* Expanded full-screen upper sky atmosphere (stars/aurora at night, high clouds/birds in day) */}
+      {fullScreen ? (
+        night ? (
+          <g aria-hidden="true">
+            <path
+              d="M-20 -130Q180 -195 360 -138T720 -165V-105Q520 -78 340 -106T-20 -78Z"
+              fill="#8fd8b8"
+              opacity="0.11"
+            />
+            <g fill="#fff7d9">
+              {UPPER_SKY_STARS.map((s, idx) => (
+                <circle
+                  key={idx}
+                  className="star-twinkle"
+                  style={{ animationDelay: s.d }}
+                  cx={s.x}
+                  cy={s.y}
+                  r={s.r}
+                />
+              ))}
+            </g>
+            <g className="cloud" style={{ animationDuration: '34s', animationDelay: '-7s' }} fill="#fff" opacity="0.22">
+              <ellipse cx="260" cy="-98" rx="64" ry="16" />
+              <circle cx="235" cy="-108" r="24" />
+              <circle cx="268" cy="-118" r="28" />
+            </g>
+          </g>
+        ) : (
+          <g aria-hidden="true">
+            <circle cx="350" cy="65" r="140" fill="#ffeb99" opacity="0.12" />
+            <g className="cloud" style={{ animationDuration: '32s', animationDelay: '-5s' }} fill="#fff" opacity="0.72">
+              <ellipse cx="220" cy="-120" rx="66" ry="17" />
+              <circle cx="192" cy="-132" r="25" />
+              <circle cx="226" cy="-142" r="32" />
+              <circle cx="260" cy="-128" r="21" />
+            </g>
+            <g className="cloud" style={{ animationDuration: '38s', animationDelay: '-16s' }} fill="#fff" opacity="0.58">
+              <ellipse cx="520" cy="-165" rx="54" ry="14" />
+              <circle cx="498" cy="-174" r="21" />
+              <circle cx="528" cy="-182" r="26" />
+            </g>
+            <g fill="none" stroke="#4f8ba6" strokeWidth="2.2" strokeLinecap="round" opacity="0.55">
+              <path d="M430 -64q8 -8 16 0q8 -8 16 0" />
+              <path d="M468 -86q6 -6 12 0q6 -6 12 0" />
+              <path d="M160 -52q7 -7 14 0q7 -7 14 0" />
+            </g>
+          </g>
+        )
+      ) : null}
 
       {night ? (
         <>
@@ -173,8 +265,103 @@ export const GardenIllustration = memo(function GardenIllustration({
         <path d="M0 254Q166 199 338 244T700 233V405H0Z" fill={night ? '#8aa27e' : '#9bcf8a'} />
       </g>
 
-      {/* Main meadow lawn */}
-      <path d="M0 263Q172 227 350 252T700 248V405H0Z" fill={`url(#${lawnGradId})`} />
+      {/* Main meadow lawn (seamlessly extends to bottom in full-screen explorer) */}
+      <path
+        d={`M0 263Q172 227 350 252T700 248V${fullScreen ? 680 : 405}H0Z`}
+        fill={`url(#${lawnGradId})`}
+      />
+
+      {/* Expanded full-screen foreground meadow: stepping-stone path, wildflowers, bushes & glow */}
+      {fullScreen ? (
+        <g aria-hidden="true">
+          {/* Soft deeper foreground meadow undulation */}
+          <path
+            d="M0 510Q180 470 360 502T700 486V680H0Z"
+            fill={night ? '#3f5a4c' : '#73b34f'}
+            opacity="0.45"
+          />
+
+          {/* Winding stepping-stone garden path leading toward the flowers */}
+          <g fill={night ? '#7a8a7e' : '#e4dcc7'} opacity={night ? 0.55 : 0.82}>
+            {STEPPING_STONES.map((st, idx) => (
+              <ellipse
+                key={idx}
+                cx={st.cx}
+                cy={st.cy}
+                rx={st.rx}
+                ry={st.ry}
+                transform={`rotate(${st.rot} ${st.cx} ${st.cy})`}
+              />
+            ))}
+          </g>
+
+          {/* Extra foreground grass tufts */}
+          <g
+            fill="none"
+            stroke={night ? '#5a7a64' : '#5e963f'}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            opacity="0.65"
+          >
+            {FOREGROUND_GRASS_TUFTS.map((tuft, idx) => (
+              <path key={idx} d={`M${tuft.x} ${tuft.y}l-5 -8m5 8v-10m0 10l6 -7`} />
+            ))}
+          </g>
+
+          {/* Soft foreground botanical corner bushes */}
+          <g fill={night ? '#2f493c' : '#4e944b'}>
+            <circle cx="18" cy="656" r="68" />
+            <circle cx="88" cy="672" r="54" />
+            <circle cx="678" cy="652" r="74" />
+            <circle cx="604" cy="676" r="52" />
+          </g>
+          <g fill={night ? '#3b5c4b' : '#65ab5a'}>
+            <circle cx="44" cy="678" r="46" />
+            <circle cx="648" cy="678" r="48" />
+          </g>
+
+          {/* Tiny wildflower accents in foreground */}
+          <g opacity="0.9">
+            <circle cx="122" cy="542" r="4.5" fill="#ffda59" />
+            <circle cx="142" cy="560" r="3.5" fill="#fff7e0" />
+            <circle cx="556" cy="526" r="4.5" fill="#f58fa0" />
+            <circle cx="582" cy="548" r="3.8" fill="#ffda59" />
+            <circle cx="212" cy="612" r="4" fill="#a8c9ff" />
+            <circle cx="496" cy="604" r="4.2" fill="#fff7e0" />
+          </g>
+
+          {/* Soft ambient fireflies at night */}
+          {night ? (
+            <g fill="#ffe894">
+              <circle className="star-twinkle" cx="176" cy="472" r="3.2" opacity="0.85" />
+              <circle
+                className="star-twinkle"
+                style={{ animationDelay: '-1.1s' }}
+                cx="512"
+                cy="456"
+                r="2.8"
+                opacity="0.8"
+              />
+              <circle
+                className="star-twinkle"
+                style={{ animationDelay: '-2.2s' }}
+                cx="264"
+                cy="576"
+                r="3"
+                opacity="0.75"
+              />
+              <circle
+                className="star-twinkle"
+                style={{ animationDelay: '-0.7s' }}
+                cx="458"
+                cy="558"
+                r="3.2"
+                opacity="0.82"
+              />
+            </g>
+          ) : null}
+        </g>
+      ) : null}
 
       {/* Edge decorative bushes */}
       <g fill={night ? '#688d6d' : '#6bb16a'}>

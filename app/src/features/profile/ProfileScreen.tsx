@@ -263,7 +263,7 @@ export function ProfileScreen() {
               {gardenCount === 1 ? '' : 's'}.
             </p>
             <div className="mt stack">
-              <Button variant="secondary" fullWidth onClick={() => navigate('expand')}>
+              <Button variant="primary" fullWidth onClick={() => navigate('expand')}>
                 View expansion · $1
               </Button>
               <Button
@@ -276,7 +276,7 @@ export function ProfileScreen() {
                   : 'Custom affirmations · $2'}
               </Button>
               <Button
-                variant="outline"
+                variant="text"
                 fullWidth
                 onClick={() => void restoreExpansionPurchases()}
               >

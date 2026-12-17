@@ -12,7 +12,7 @@ export function BloomScreen() {
   const practiceOnly = Boolean(data.draft?.practice) || isGardenFull(data);
 
   return (
-    <>
+    <div className="bloom-screen">
       <PageHeader
         title="Look what you’ve grown."
         subtitle="Every small moment of care has helped your seed bloom."
@@ -42,6 +42,6 @@ export function BloomScreen() {
           </div>
         </section>
       </div>
-    </>
+    </div>
   );
 }

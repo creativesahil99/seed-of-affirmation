@@ -315,13 +315,16 @@ export function GardenScreen() {
                 </div>
               </div>
 
-              <div className="garden-fullscreen-stage">
+              <div
+                className={`garden-fullscreen-stage ${effectiveLighting === 'night' ? 'is-night' : 'is-day'}`}
+              >
                 <ZoomableGardenViewport maxScale={3} showHint={true} resetKey={landIndex}>
                   <GardenIllustration
                     plants={landPlants}
                     night={effectiveLighting === 'night'}
                     thirsty={thirsty}
                     waterAnimation={waterAnimation}
+                    fullScreen={true}
                     onSelectPlant={(dateKey) => {
                       setExpandedGarden(false);
                       openModal({ type: 'dayDetail', dateKey });

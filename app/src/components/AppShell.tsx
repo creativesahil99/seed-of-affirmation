@@ -118,7 +118,7 @@ export function AppShell({
       </aside>
 
       <main
-        className={`main ${view === 'ritual' ? 'main-ritual' : ''} ${view === 'welcome' ? 'main-welcome' : ''}`}
+        className={`main ${view === 'ritual' ? 'main-ritual' : ''} ${view === 'welcome' ? 'main-welcome' : ''} ${view === 'bloom' ? 'main-bloom' : ''}`}
       >
         <header className={`topbar ${view === 'ritual' ? 'topbar-ritual' : ''}`}>
           <div className="mobile-logo">
@@ -148,37 +148,39 @@ export function AppShell({
         {footer}
       </main>
 
-      <nav
-        className={`mobile-nav ${navHidden ? 'mobile-nav-hidden' : ''}`}
-        aria-label="Mobile navigation"
-        data-hidden={navHidden ? 'true' : 'false'}
-      >
-        {NAV_ITEMS.map((item) => {
-          const active = isNavActive(view, item.view);
-          return (
-            <button
-              key={item.view}
-              type="button"
-              className={active ? 'active' : undefined}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => handleNavClick(item.view)}
-            >
-              {active && !IS_TEST_ENV ? (
-                <motion.span
-                  layoutId="mobile-nav-pill"
-                  className="mobile-nav-pill"
-                  aria-hidden="true"
-                  transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.75 }}
-                />
-              ) : null}
-              <span className="mobile-nav-icon-wrap">
-                <Icon name={item.icon} />
-              </span>
-              <span className="mobile-nav-label">{item.mobileLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {view !== 'welcome' ? (
+        <nav
+          className={`mobile-nav ${navHidden ? 'mobile-nav-hidden' : ''}`}
+          aria-label="Mobile navigation"
+          data-hidden={navHidden ? 'true' : 'false'}
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = isNavActive(view, item.view);
+            return (
+              <button
+                key={item.view}
+                type="button"
+                className={active ? 'active' : undefined}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => handleNavClick(item.view)}
+              >
+                {active && !IS_TEST_ENV ? (
+                  <motion.span
+                    layoutId="mobile-nav-pill"
+                    className="mobile-nav-pill"
+                    aria-hidden="true"
+                    transition={{ type: 'spring', stiffness: 540, damping: 38, mass: 0.75 }}
+                  />
+                ) : null}
+                <span className="mobile-nav-icon-wrap">
+                  <Icon name={item.icon} />
+                </span>
+                <span className="mobile-nav-label">{item.mobileLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
     </div>
   );
 }
